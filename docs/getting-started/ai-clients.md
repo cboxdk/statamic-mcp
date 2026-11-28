@@ -18,6 +18,10 @@ configuration instead of replacing the whole file.
 
 Hosts supporting the MCP Skills extension can discover workflows for writing entries, translating them, editing page builders and modeling content. The host chooses when to activate a skill; the connection settings below do not guarantee that a particular client supports activation. Other clients can select `write_entry`, `translate_entry`, `edit_page_builder` or `model_content` through their MCP prompt interface. Both surfaces use the same guidance; prompts also prepare authorized live context. See [Skills over MCP](../tools/overview.md#skills-over-mcp) for the protocol and access boundaries.
 
+Claude Code's native MCP Skills require version 2.1.331 or later, an interactive
+session, and a supported account/model. `claude -p` and the Agent SDK do not activate
+them. See [Claude Code's Skills requirements](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers).
+
 ## Claude Desktop
 
 ### Option A: OAuth Connectors (recommended)
@@ -90,6 +94,42 @@ Add to `.mcp.json` in your project root or `~/.claude.json` for global access:
     }
 }
 ```
+
+### OAuth write access
+
+The initial OAuth grant requests only `blueprints:read` and `entries:read`.
+Tools outside the grant are hidden, so Claude cannot call the missing write tool
+to trigger a permission request. To enable entry editing, including setting the
+`published` flag, merge this OAuth server block into your configuration instead
+of the token-based block:
+
+```json
+{
+    "mcpServers": {
+        "statamic": {
+            "type": "http",
+            "url": "https://your-site.test/mcp/statamic",
+            "oauth": {
+                "scopes": "blueprints:read entries:read entries:write entries:publish"
+            }
+        }
+    }
+}
+```
+
+Restart Claude Code, open `/mcp`, select **Re-authenticate**, and explicitly select
+the requested access in the browser. `entries:publish` also permits publishing;
+it is required when create/update sends a `published` flag, even `false`. Delete
+is not included. Client allow-rules cannot grant these server scopes.
+
+For a tool already listed, an action can require an additional scope: forms
+summary needs `submissions:read`, and entry deletion needs `entries:delete` as well
+as `entries:write`. Claude Code can offer browser re-authentication and retry the
+tool after consent. If `oauth.scopes` is set, add the missing scope there first;
+the client will not request scopes outside that list. Without a pinned scope list,
+the interactive client can request its current grants plus the challenged scopes.
+Resource reads may show only `Unauthorized` instead of this tool-specific prompt.
+OAuth consent never replaces a separate Control Panel approval for a gated write.
 
 ## Cursor
 
@@ -308,9 +348,9 @@ The fix is to tell Node.js where to find the certificate authority (CA) file by 
 |---------|----------|
 | Connection refused | Verify `STATAMIC_MCP_WEB_ENABLED=true` in `.env` and that the app is running |
 | 401 Unauthorized | Check that the token is correct and hasn't expired |
-| 403 Forbidden | Token scopes don't cover the requested action — update scopes in the CP |
+| 403 Forbidden | Check the required scopes. Update a personal token in the CP; for OAuth, request the scopes and approve new consent. See [OAuth write access](#oauth-write-access). |
 | 404 Not Found | Verify endpoint path matches `STATAMIC_MCP_WEB_PATH` — run `php artisan config:clear` |
 | 429 Too Many Requests | Increase `STATAMIC_MCP_RATE_LIMIT_MAX` in `.env` |
 | TLS / certificate error | Using Laravel Herd or Valet with HTTPS? See [Self-Signed Certificates](#self-signed-certificates-laravel-herd--valet) above |
-| Tools not appearing | Check that the tool domain is enabled in `config/statamic/mcp.php` |
+| Tools not appearing | Check the token's scopes, installation profile, and tool domain enablement in `config/statamic/mcp.php`. A read-only OAuth grant does not list write tools. |
 | Timeout | Ensure your site is reachable from the network where the AI client runs |
