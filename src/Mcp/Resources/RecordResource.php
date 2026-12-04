@@ -30,6 +30,15 @@ final class RecordResource extends Resource implements Completable, HasUriTempla
         return 'statamic-' . $this->kind;
     }
 
+    public function title(): string
+    {
+        return match ($this->kind) {
+            'collection' => 'Statamic Collection',
+            'taxonomy' => 'Statamic Taxonomy',
+            'form' => 'Statamic Form',
+        };
+    }
+
     public function description(): string
     {
         return "Read one {$this->kind} by handle, with the read tool's access checks and field policy.";

@@ -695,6 +695,32 @@ class WebEndpointProtocolTest extends TestCase
         $this->assertSame('private', $response->json('result.cacheScope'));
     }
 
+    public function test_every_prompt_and_resource_has_its_own_human_title(): void
+    {
+        // Titles were derived from the class name, so all four prompts read
+        // "Content Workflow Prompt" in a client's picker.
+        $prompts = array_column($this->rpc('prompts/list')->assertOk()->json('result.prompts'), 'title', 'name');
+        $this->assertSame([
+            'write_entry' => 'Write a Statamic Entry',
+            'translate_entry' => 'Translate a Statamic Entry',
+            'edit_page_builder' => 'Edit a Page Builder Field',
+            'model_content' => 'Model Statamic Content',
+        ], array_intersect_key($prompts, array_flip(['write_entry', 'translate_entry', 'edit_page_builder', 'model_content'])));
+
+        $resources = [
+            ...$this->rpc('resources/list')->assertOk()->json('result.resources'),
+            ...$this->rpc('resources/templates/list')->assertOk()->json('result.resourceTemplates'),
+        ];
+        $titles = array_column(array_filter($resources, fn (array $resource): bool => str_starts_with((string) $resource['name'], 'statamic-')), 'title', 'name');
+        $this->assertSame('Statamic Collections', $titles['statamic-collections']);
+        $this->assertSame('Statamic Form', $titles['statamic-form']);
+        $this->assertSame('Statamic Entry', $titles['statamic-entry']);
+        $this->assertSame(count($titles), count(array_unique($titles)), json_encode($titles));
+        foreach ($titles as $title) {
+            $this->assertDoesNotMatchRegularExpression('/Resource$/', $title);
+        }
+    }
+
     public function test_a_refused_resource_read_is_a_json_rpc_error_that_is_never_cached(): void
     {
         // A refusal used to be a successful read whose text was

@@ -34,6 +34,16 @@ final class ContentWorkflowPrompt extends Prompt implements Completable
         return $this->workflow;
     }
 
+    public function title(): string
+    {
+        return match ($this->workflow) {
+            'write_entry' => 'Write a Statamic Entry',
+            'translate_entry' => 'Translate a Statamic Entry',
+            'edit_page_builder' => 'Edit a Page Builder Field',
+            'model_content' => 'Model Statamic Content',
+        };
+    }
+
     public function description(): string
     {
         return match ($this->workflow) {

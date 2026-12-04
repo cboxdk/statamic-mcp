@@ -25,6 +25,15 @@ final class CatalogResource extends Resource
         return 'statamic-' . $this->catalog;
     }
 
+    public function title(): string
+    {
+        return match ($this->catalog) {
+            'collections' => 'Statamic Collections',
+            'sites' => 'Statamic Sites',
+            'fieldtypes' => 'Statamic Fieldtypes',
+        };
+    }
+
     public function uri(): string
     {
         return 'statamic://' . $this->catalog;
