@@ -171,6 +171,26 @@ class WebEndpointProtocolTest extends TestCase
         $this->rpc('tools/list')->assertTooManyRequests();
     }
 
+    public function test_an_escaped_execute_tools_name_still_counts_each_call(): void
+    {
+        // A substring check on the raw body missed \u0065xecute_tools, which
+        // the transport decodes and runs as a full batch.
+        config(['statamic.mcp.catalog.searchable' => true, 'statamic.mcp.rate_limit.max_attempts' => 10]);
+        Collection::make('escaped_pages')->save();
+        $call = ['name' => 'statamic-structures-read', 'arguments' => ['action' => 'get', 'resource_type' => 'collection', 'handle' => 'escaped_pages']];
+        $json = json_encode($this->body('tools/call', ['name' => 'execute_tools', 'arguments' => ['calls' => array_fill(0, 6, $call)]]), JSON_THROW_ON_ERROR);
+        $json = str_replace('"execute_tools"', '"\\u0065xecute_tools"', $json);
+
+        $this->call('POST', '/mcp/statamic', [], [], [], $this->transformHeadersToServerVars([
+            'Authorization' => 'Bearer ' . $this->token,
+            'MCP-Protocol-Version' => self::PROTOCOL_VERSION,
+            'Mcp-Method' => 'tools/call',
+            'Mcp-Name' => 'execute_tools',
+            'Content-Type' => 'application/json',
+            'Accept' => 'application/json, text/event-stream',
+        ]), $json)->assertOk()->assertHeader('X-RateLimit-Remaining', '4');
+    }
+
     public function test_a_batch_step_up_presents_the_routers_once_not_once_per_call(): void
     {
         config(['statamic.mcp.catalog.searchable' => true]);

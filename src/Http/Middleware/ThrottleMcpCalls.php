@@ -51,19 +51,16 @@ final class ThrottleMcpCalls extends ThrottleRequests
     /**
      * How many tool calls a request makes: the size of an execute_tools batch, else one.
      *
-     * The body is decoded only when the searchable catalog is on and the
-     * request names execute_tools, so ordinary calls pay nothing for this.
+     * The body is decoded only when the searchable catalog is on. It is not
+     * pre-filtered on the raw bytes: JSON escapes such as `\u0065xecute_tools`
+     * would slip past a substring check and run the batch at the cost of one.
      */
     private static function toolCalls(Request $request): int
     {
         if (! config('statamic.mcp.catalog.searchable', false)) {
             return 1;
         }
-        $content = $request->getContent();
-        if (! str_contains($content, 'execute_tools')) {
-            return 1;
-        }
-        $envelope = json_decode($content, true);
+        $envelope = json_decode($request->getContent(), true);
         if (! is_array($envelope) || ($envelope['method'] ?? null) !== 'tools/call'
             || ! is_array($envelope['params'] ?? null) || ($envelope['params']['name'] ?? null) !== 'execute_tools') {
             return 1;
