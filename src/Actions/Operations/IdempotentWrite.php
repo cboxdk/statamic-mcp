@@ -140,8 +140,9 @@ final class IdempotentWrite
     {
         $json = json_encode((object) $result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE, 258);
         if (strlen($json) > self::RESULT_BUDGET) {
-            // The write landed; only its response is too large to keep.
-            $json = json_encode(['result_retained' => false, 'note' => 'The write was saved. Its response was too large to keep for replay; read the record.'], JSON_THROW_ON_ERROR);
+            // The write landed; only its response is too large to keep. Keep
+            // the truncated shape every write tool's outputSchema accepts.
+            $json = json_encode(['response_truncated' => true, 'note' => 'The write was saved. Its response was too large to keep for replay; read the record back to see it.'], JSON_THROW_ON_ERROR);
         }
 
         return $this->encrypter->encrypt($json, false);

@@ -19,6 +19,7 @@ use Cboxdk\StatamicMcp\Mcp\Tools\Routers\UsersRouter;
 use Cboxdk\StatamicMcp\Mcp\Tools\System\DiscoveryTool;
 use Cboxdk\StatamicMcp\Testing\InteractsWithMcp;
 use Cboxdk\StatamicMcp\Tests\TestCase;
+use Illuminate\Support\Facades\File;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\Validator;
@@ -261,6 +262,36 @@ class McpProtocolSurfaceTest extends TestCase
                     $json->where('data.response_truncated', true)->etc();
                     $this->assertTrue((new Validator)->validate(json_decode(json_encode($json->toArray(), JSON_THROW_ON_ERROR)), $schema)->isValid());
                 });
+        }
+    }
+
+    /**
+     * A write whose result is over the replay storage budget is stored in
+     * the truncated shape the write tools advertise, so a retry with the same
+     * idempotency key still answers with valid structuredContent.
+     */
+    public function test_a_replayed_write_too_large_to_keep_matches_the_output_schema(): void
+    {
+        $directory = sys_get_temp_dir() . '/mcp-protocol-replay-' . bin2hex(random_bytes(8));
+        config()->set('statamic.mcp.storage.operations_path', $directory);
+        config()->set('statamic.mcp.security.max_response_size', 0);
+        $instance = (new EntriesRouter)->facet('write');
+        $schema = json_decode(json_encode($instance->toArray()['outputSchema'], JSON_THROW_ON_ERROR));
+        $call = ['action' => 'create', 'collection' => self::COLLECTION, 'slug' => 'huge-record',
+            'idempotency_key' => 'huge-record-0001', 'data' => ['title' => str_repeat('x', 1100000)]];
+
+        try {
+            $this->mcpTool($instance, $call)->assertHasNoErrors();
+            $this->mcpTool($instance, $call)
+                ->assertHasNoErrors()
+                ->assertStructuredContent(function (AssertableJson $json) use ($schema): void {
+                    $json->where('data.idempotent_replay', true)->where('data.response_truncated', true)->etc();
+                    $result = (new Validator)->validate(json_decode(json_encode($json->toArray(), JSON_THROW_ON_ERROR)), $schema);
+                    $error = $result->error();
+                    $this->assertTrue($result->isValid(), $error === null ? '' : json_encode((new ErrorFormatter)->format($error)));
+                });
+        } finally {
+            File::deleteDirectory($directory);
         }
     }
 
