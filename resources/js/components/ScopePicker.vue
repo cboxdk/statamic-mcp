@@ -29,8 +29,11 @@ const props = defineProps({
     disabled: { type: Boolean, default: false },
 });
 const emit = defineEmits(['update:modelValue']);
-const groups = computed(() => Object.entries(Object.groupBy(props.scopes.filter(scope => scope.value !== '*'), scope => scope.value.split(':')[0]))
-    .map(([domain, scopes]) => ({ domain, scopes })));
+// Not Object.groupBy: Statamic does not promise a browser that has it.
+const groups = computed(() => Object.entries(props.scopes.filter(scope => scope.value !== '*').reduce((domains, scope) => {
+    (domains[scope.value.split(':')[0]] ??= []).push(scope);
+    return domains;
+}, {})).map(([domain, scopes]) => ({ domain, scopes })));
 const unavailable = computed(() => props.modelValue.filter(value => !props.scopes.some(scope => scope.value === value) || value === '*'));
 // The native select treats an empty value as its placeholder, not an option.
 const key = scopes => [...scopes].sort().join(' ') || 'none';

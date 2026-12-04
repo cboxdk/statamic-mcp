@@ -48,5 +48,9 @@ const props = defineProps({
     consentOffer: String, oauthParams: Object, scopes: Array, defaultScopes: Array,
 });
 const selected = ref(props.defaultScopes.filter(value => props.scopes.some(scope => scope.value === value)));
-const groups = computed(() => Object.groupBy(props.scopes, scope => scope.group));
+// Not Object.groupBy: Statamic does not promise a browser that has it.
+const groups = computed(() => props.scopes.reduce((groups, scope) => {
+    (groups[scope.group] ??= []).push(scope);
+    return groups;
+}, {}));
 </script>
