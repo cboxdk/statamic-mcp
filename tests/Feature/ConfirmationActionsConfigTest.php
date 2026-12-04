@@ -109,3 +109,19 @@ it('turns approvals on in production only unless configured', function (): void 
     Config::set('statamic.mcp.confirmation.enabled', false);
     expect(ConfirmationActionGate::enabled())->toBeFalse();
 });
+
+it('accepts the hyphenated assign-role from v3 config examples', function (): void {
+    Config::set('statamic.mcp.confirmation.actions.users', ['create', 'update', 'delete', 'assign-role']);
+
+    expect(ConfirmationActionGate::gates('users', 'assign_role'))->toBeTrue()
+        ->and(ConfirmationActionGate::gates('users', 'activate'))->toBeFalse()
+        ->and(ConfirmationActionGate::floorGaps())->toBe(['users' => ['activate']]);
+});
+
+it('reports floor actions an explicit list leaves ungated, but not an explicit opt-out', function (): void {
+    Config::set('statamic.mcp.confirmation.actions.forms', ['create', 'update', 'delete']);
+    Config::set('statamic.mcp.confirmation.actions.users', []);
+    Config::set('statamic.mcp.confirmation.actions.system', ['*']);
+
+    expect(ConfirmationActionGate::floorGaps())->toBe(['forms' => ['delete_submission']]);
+});

@@ -36,6 +36,8 @@ class ConfirmationActionGate
 
         $gated = $map[$domain] ?? array_merge($map['default'] ?? ['delete'], self::FLOOR[$domain] ?? [],
             app(IntegrationRegistry::class)->approvals($domain));
+        // v3 configs spelled it with a hyphen in their commented examples.
+        $gated = array_map(static fn (string $listed): string => $listed === 'assign-role' ? 'assign_role' : $listed, $gated);
 
         // Published configs already gate blueprint writes. Fieldsets share that policy.
         $blueprintAction = $domain === 'blueprints' ? match ($action) {
@@ -46,6 +48,30 @@ class ConfirmationActionGate
         } : $action;
 
         return in_array('*', $gated, true) || in_array($action, $gated, true) || in_array($blueprintAction, $gated, true);
+    }
+
+    /**
+     * Floor actions an explicitly listed domain leaves ungated, by domain.
+     * An explicit `[]` is an opt-out and is not reported, nor is `*`.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function floorGaps(): array
+    {
+        $map = config('statamic.mcp.confirmation.actions', []);
+        $gaps = [];
+        foreach (self::FLOOR as $domain => $floor) {
+            $listed = is_array($map) ? ($map[$domain] ?? null) : null;
+            if (! is_array($listed) || $listed === [] || in_array('*', $listed, true)) {
+                continue;
+            }
+            $missing = array_values(array_filter($floor, static fn (string $action): bool => ! self::gates($domain, $action)));
+            if ($missing !== []) {
+                $gaps[$domain] = $missing;
+            }
+        }
+
+        return $gaps;
     }
 
     /** Explicit config wins; otherwise approvals are on in production only. */

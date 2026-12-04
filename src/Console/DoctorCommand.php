@@ -173,6 +173,11 @@ final class DoctorCommand extends Command
         } catch (\Throwable) {
             $add('migration.full_access', 'fail', 'Check statamic.mcp.stores.tokens and statamic.mcp.storage: the token store could not be read. Details are omitted to protect credentials.');
         }
+        $gaps = ConfirmationActionGate::floorGaps();
+        $add('approvals.floor', $gaps === [] ? 'pass' : 'warn', $gaps === []
+            ? 'Every listed users, forms and system approval list gates the built-in floor actions.'
+            : 'statamic.mcp.confirmation.actions lists ' . implode('; ', array_map(static fn (string $domain, array $missing): string => "{$domain} without " . implode(', ', $missing), array_keys($gaps), $gaps))
+                . '. A listed domain uses its list as-is, so these actions run without approval. Add them, or set the domain to [] to opt out of approvals there on purpose.');
         if (ConfirmationActionGate::enabled()) {
             $elevated = (bool) config('statamic.users.elevated_sessions_enabled', true);
             $add('approvals.elevated_session', $elevated ? 'pass' : 'warn', $elevated

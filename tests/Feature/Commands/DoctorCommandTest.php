@@ -160,6 +160,18 @@ it('counts v3 OAuth tokens without a resource binding, which v4 refuses', functi
         ->not->toContain('next refresh');
 });
 
+it('warns when an explicit approval list leaves floor actions ungated', function () {
+    expect(collect(mcpDoctorReport()['checks'])->keyBy('id')['approvals.floor']['status'])->toBe('pass');
+
+    config(['statamic.mcp.confirmation.actions.users' => ['create', 'update', 'delete', 'assign-role']]);
+    $check = collect(mcpDoctorReport()['checks'])->keyBy('id')['approvals.floor'];
+    expect($check['status'])->toBe('warn')
+        ->and($check['message'])->toContain('users without activate', 'set the domain to []');
+
+    config(['statamic.mcp.confirmation.actions.users' => []]);
+    expect(collect(mcpDoctorReport()['checks'])->keyBy('id')['approvals.floor']['status'])->toBe('pass');
+});
+
 it('warns when approvals are on but Statamic elevated sessions are off', function () {
     config(['statamic.mcp.confirmation.enabled' => true, 'statamic.users.elevated_sessions_enabled' => false]);
     expect(collect(mcpDoctorReport()['checks'])->keyBy('id')['approvals.elevated_session']['status'])->toBe('warn');
