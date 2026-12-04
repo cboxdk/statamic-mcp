@@ -119,7 +119,8 @@ of the token-based block:
 
 Restart Claude Code, open `/mcp`, select **Re-authenticate**, and explicitly select
 the requested access in the browser. `entries:publish` also permits publishing;
-it is required when create/update sends a `published` flag, even `false`. Delete
+it is required when create sends `published: true`, and when update sends a
+`published` flag, even `false`. Delete
 is not included. Client allow-rules cannot grant these server scopes.
 
 For a tool already listed, an action can require an additional scope: forms

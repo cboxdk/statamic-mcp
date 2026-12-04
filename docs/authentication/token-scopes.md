@@ -51,7 +51,7 @@ carries it out. It never adds replacement scopes.
 
 | Scope | Why |
 |-------|-----|
-| `content:read`, `content:write` | No tool ever asked for them, so they granted nothing in v3 either. Use the `entries:*` and `terms:*` scopes. Dropped from every token; an OAuth refresh drops them too. |
+| `content:read`, `content:write` | No tool ever asked for them, so they granted nothing in v3 either. Use the `entries:*` and `terms:*` scopes. Dropped from every personal token; OAuth grants issued by v3 must authorize again anyway. |
 | `structures:write`, `blueprints:write`, `users:write`, `system:write` | Replaced by the `:admin` scope of the same domain. The token, or the client, has to be approved again. |
 
 ## Common Combinations

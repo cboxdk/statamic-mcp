@@ -14,6 +14,8 @@ The call needs `system:read` and Statamic's `access utilities` permission.
 Each hit additionally needs its content domain's read scope, resource policy,
 native record permission and site permission. Results contain only readable
 entries, terms and assets. Counts and pagination apply **after** filtering.
+Search stops once it has the requested page plus one readable hit, so `total` is
+exact on the last page (`next_cursor: null`) and a lower bound before that.
 Search does not expose raw indexed fields, snippets or global relevance scores.
 
 If a domain has `denied_fields`, search omits that domain entirely: even a hit's

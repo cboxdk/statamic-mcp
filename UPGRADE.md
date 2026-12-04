@@ -27,20 +27,43 @@ form in the Control Panel. See [Forms](docs/tools/forms.md) for actions and inpu
 
 1. Back up `storage/statamic-mcp/` (or the MCP tables) and your config.
 2. `composer require cboxdk/statamic-mcp:^4.0 -W`. If Composer reports that
-   `statamic/cms` 6.44 conflicts with `statamic/eloquent-driver` below 5.14, raise
+   `statamic/cms` 6.44.2 or later conflicts with `statamic/eloquent-driver` below 5.14, raise
    that constraint and update both in the same command, for example
    `composer require cboxdk/statamic-mcp:^4.0 statamic/eloquent-driver:^5.14 -W`.
-3. `php artisan mcp:statamic:install --upgrade` keeps your config, asks for the
-   stdio profile (`read_only`, `editor` or `operator`), runs migrations and shows
-   the token plan below. When the HTTP endpoint is enabled it also asks for the HTTP
-   profile (`--http-profile=` without a prompt); without one, every HTTP call is refused.
-   It separately asks before migrating project-local client permissions. A config
-   published under v3 lacks the new nested v4 settings; they fall back to the package
-   defaults, which doctor reports. Compare with the published v4 config to tune them.
-4. `php artisan mcp:doctor` checks HTTPS, origins, debug mode, trusted proxies,
+3. `php artisan config:clear`. The installer refuses to run against a cached config.
+4. `php artisan mcp:statamic:install --upgrade` keeps your config, asks for the
+   stdio profile (`read_only`, `editor` or `operator`), runs the package migrations
+   for database stores and shows the token plan below. When the HTTP endpoint is
+   enabled it also asks for the HTTP profile (`--http-profile=` without a prompt);
+   without one, every HTTP call is refused. `editor` only creates and edits
+   unpublished entries; choose `operator` to keep v3's behaviour, where a token with
+   `entries:write` could edit live entries. In interactive mode the installer asks
+   before migrating project-local client permissions; with `--no-interaction` it only
+   lists them, and `mcp:migrate-v4 --apply` applies them. A config published under v3
+   lacks the new nested v4 settings; they fall back to the package defaults, which
+   doctor reports. Compare with the published v4 config to tune them.
+5. `php artisan mcp:doctor` checks HTTPS, origins, debug mode, trusted proxies,
    profiles, storage contracts and how many tokens v4 affects. It changes nothing.
-5. `php artisan mcp:migrate-v4` shows token and client-permission changes as a dry run. Run it again
+6. `php artisan mcp:migrate-v4` shows token and client-permission changes as a dry run. Run it again
    with `--apply` to carry it out. `--json` prints the plan for scripts.
+7. Cache the config again (`php artisan config:cache`) if your deployment does.
+
+If you deploy without running the installer, run `php artisan migrate --force` for
+database stores before the first request. The installer runs `migrate --force` itself
+on an upgrade and stops if migrations fail; you do not need its `--force`, which still
+overwrites `config/statamic/mcp.php`, client files and guidelines.
+
+On an existing `statamic` stdio entry in `.mcp.json` / `.cursor/mcp.json` the installer
+updates only `command`, `args` and `env.STATAMIC_MCP_STDIO_PROFILE`. Other env (such as
+`STATAMIC_MCP_STDIO_TOKEN`) stays, an HTTP (`url`) entry is left unchanged, and the
+first original is saved as `<file>.pre-mcp-v4`.
+
+A domain listed under `confirmation.actions` uses its list exactly. If you uncommented
+a v3 example such as `'users' => ['create', 'update', 'delete', 'assign-role']` or
+`'forms' => ['create', 'update', 'delete']`, add `activate`/`assign_role` and
+`delete_submission`, or remove the line to get the defaults. `assign-role` is accepted
+as `assign_role`, `mcp:doctor` warns about a listed domain missing a floor action, and
+`[]` remains a deliberate opt-out.
 
 ## Control Panel assets
 
@@ -52,7 +75,8 @@ Forms Pro is not required. Token ownership, scopes and approval permissions are 
 Personal activity now lives alongside your tokens; it cannot be switched to
 another actor. The admin log still requires `view mcp audit log`. OAuth consent
 uses the native CP and shared scope descriptions; admin, delete and integration
-scopes are not preselected. Review the selected scopes when reconnecting a client.
+scopes are not preselected; only the configured default read scopes are. Select
+any write scope a client asks for when reconnecting it.
 English and Danish interface translations do not change protocol identifiers.
 
 ## Content models and reads
@@ -139,7 +163,7 @@ See [search and cache](docs/tools/search-and-cache.md) before changing these set
 | `*` (full access) | Refused by v4. Revoked; the owner creates a new token or authorizes the client again |
 | `structures:write`, `blueprints:write`, `users:write`, `system:write` | Replaced by `{domain}:admin` and grant nothing. A personal token keeps its other scopes and loses these; an OAuth grant, or a token with nothing else, is revoked |
 | `entries:write`, `terms:write`, `assets:write` | Still edit. Publishing and deleting need `entries:publish`, `entries:delete`, `terms:delete`, `assets:delete`. Kept as is; add the scopes in Tools → MCP where they belong |
-| `content:read`, `content:write` | Never granted anything and are retired. A personal token loses them (revoked if nothing else is left); an OAuth grant drops them at its next refresh |
+| `content:read`, `content:write` | Never granted anything and are retired. A personal token loses them (revoked if nothing else is left); OAuth grants issued by v3 are revoked anyway (see Clients) |
 | Read scopes | Unchanged |
 
 No scope is ever added. The plan acts only on a token that still looks the way
@@ -179,8 +203,11 @@ contain other client configuration secrets; keep them out of version control.
 - OAuth authorization and both token exchanges (code and refresh) require `resource`,
   the exact endpoint identifier from protected-resource metadata, including any
   non-default port. The audience is bound through code, refresh and access tokens;
-  a token for another endpoint is refused. OAuth grants issued without that binding
-  must authorize again; personal tokens are unaffected. Authorization responses include
+  a token for another endpoint is refused. Every OAuth grant issued by v3 lacks that
+  binding and is refused on its first request: `mcp:migrate-v4 --apply` revokes these
+  grants (refresh tokens included), a v3 refresh answers `invalid_grant`, and users
+  connect the client again and approve fresh v4 consent. `mcp:doctor` reports how many
+  remain. Personal tokens are unaffected. Authorization responses include
   `iss`, matching discovery's `issuer`.
 - HTTP 401 challenges include initial or action-specific scopes. HTTP 403
   `insufficient_scope` includes all required scopes in `WWW-Authenticate`, before
@@ -190,7 +217,9 @@ contain other client configuration secrets; keep them out of version control.
   policy or Statamic permission refusal is not fixed by requesting more token scopes.
 - Dynamic client registration accepts `application_type: "web"` or `"native"`.
   Both use the same safe redirect validation; this does not enable OIDC or bypass PKCE.
-- The HTTP endpoint must be enabled explicitly (`STATAMIC_MCP_WEB_ENABLED=true`).
+- A fresh v4 config leaves the HTTP endpoint off; enable it with
+  `STATAMIC_MCP_WEB_ENABLED=true`. A config published under v3 defaults it to on, so
+  HTTP stays enabled after the upgrade until you change that config or set the variable.
 - Remove `confirmation_token`; a non-null value is refused as an unknown argument.
   A gated action answers `APPROVAL_REQUIRED`
   with an `approval_id`; the person approves it in Tools → MCP → Approvals and
@@ -277,8 +306,18 @@ contain other client configuration secrets; keep them out of version control.
   Moves still need both `entries:write` and `structures:admin`, and reorder rights.
 - System `config_set` is removed. Change the site's configuration files instead;
   MCP no longer changes its own tool configuration at runtime.
-- `tools/list` shows only what the token can use, and `search_tools`/`execute_tools`
-  are gone unless `catalog.searchable` is turned on.
+- A refused, missing or malformed resource read is a JSON-RPC error (`-32602`, HTTP 400)
+  with `error.data.code` (`NOT_FOUND`, `PERMISSION_DENIED`, `INVALID_URI` or a tool error
+  code), not a `{"success":false}` body.
+- Entry writes by id no longer fall back to the default site. Without `site`,
+  `update`/`delete`/`publish`/`unpublish` and the revision actions act on the entry the
+  id names; pass `site` to target another localization. With `site` they act on that
+  localization, or answer `NOT_FOUND` if there is none.
+- System `search` reports `total` as a lower bound while `next_cursor` is set. With
+  `catalog.searchable` on, size `rate_limit.max_attempts` for calls, not requests.
+- `tools/list` shows only what the token can use. A fresh v4 config lists every
+  tool and leaves out `search_tools`/`execute_tools`; a config published under v3
+  defaults `catalog.searchable` to on and keeps them until you change it.
 - Stdio needs an explicit profile, and registered actions over stdio need a
   configured v4 token (`statamic.mcp.stdio.token`).
 
@@ -304,7 +343,8 @@ the migration plans existing credentials, not credentials issued afterwards.
 1. While v4 is still installed: `php artisan mcp:migrate-v4 --rollback`, then
    again with `--apply`. It revokes every token that v3 would let publish or
    delete although v4 did not (an `{entries,terms,assets}:write` token without
-   the matching publish/delete scopes), OAuth grants included. Pending codes and
+   the matching publish/delete scopes) and every token holding `forms:write`, which
+   v3.7 lets delete forms with all their submissions, OAuth grants included. Pending codes and
    refresh tokens are inspected even when their access token expired or was pruned.
    A grant selected for revocation is ended for its owner/client pair, including
    access and refresh successors issued since planning. Do not downgrade if the
