@@ -116,7 +116,9 @@ abstract class BaseStatamicTool extends Tool
         $schema = $tool['outputSchema'] ?? [];
         $schema['required'] = ['success', 'data', 'meta'];
         $schema['if'] = ['properties' => ['success' => ['const' => true]]];
-        $schema['then'] = ['properties' => ['data' => $this->successDataSchema()], 'not' => ['required' => ['error']]];
+        // `properties` inside `not` keeps Ajv's strict mode (strictRequired)
+        // compiling the schema; the meaning is unchanged: no `error` key.
+        $schema['then'] = ['properties' => ['data' => $this->successDataSchema()], 'not' => ['properties' => ['error' => new \stdClass], 'required' => ['error']]];
         $schema['else'] = ['required' => ['error']];
         $tool['outputSchema'] = $schema;
 
