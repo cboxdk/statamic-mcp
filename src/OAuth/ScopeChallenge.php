@@ -112,8 +112,13 @@ final class ScopeChallenge
         return [];
     }
 
-    /** @param list<string> $scopes */
-    public function header(Request $request, array $scopes, bool $insufficient = false): string
+    /**
+     * @param  list<string>  $scopes
+     * @param  bool  $invalidToken  A bearer token was presented and refused: RFC 6750
+     *                              §3.1 `invalid_token`, so a client refreshes or
+     *                              authorizes again instead of retrying it.
+     */
+    public function header(Request $request, array $scopes, bool $insufficient = false, bool $invalidToken = false): string
     {
         $header = 'Bearer realm="Statamic MCP"';
         if (config('statamic.mcp.oauth.enabled', true)) {
@@ -121,6 +126,8 @@ final class ScopeChallenge
         }
         if ($insufficient) {
             $header .= ', error="insufficient_scope"';
+        } elseif ($invalidToken) {
+            $header .= ', error="invalid_token"';
         }
         if ($scopes !== []) {
             $header .= ', scope="' . implode(' ', $scopes) . '"';

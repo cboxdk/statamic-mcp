@@ -70,7 +70,15 @@ class AuthenticateForMcp
         }
 
         $challenge = app(ScopeChallenge::class);
-        $wwwAuth = $challenge->header($request, $challenge->forRequest($request) ?: ScopeChallenge::initialScopes());
+        $wwwAuth = $challenge->header($request, $challenge->forRequest($request) ?: ScopeChallenge::initialScopes(), invalidToken: (bool) $plainToken);
+
+        if ($plainToken) {
+            return response()->json([
+                'error' => 'invalid_token',
+                'message' => 'The bearer token is invalid, expired or revoked',
+                'hint' => $this->invalidTokenHint($plainToken),
+            ], 401, ['WWW-Authenticate' => $wwwAuth]);
+        }
 
         return response()->json([
             'error' => 'Authentication required',
@@ -79,6 +87,24 @@ class AuthenticateForMcp
         ], 401, [
             'WWW-Authenticate' => $wwwAuth,
         ]);
+    }
+
+    /**
+     * What the holder of a refused bearer token should do next.
+     *
+     * An OAuth client cannot "create an API token in the dashboard"; it has to
+     * authorize again (its refresh may already have been refused). A token the
+     * store no longer knows (revoked, pruned, mistyped) could be either kind.
+     */
+    private function invalidTokenHint(#[\SensitiveParameter] string $plainToken): string
+    {
+        $known = $this->tokenService->findByPlainText($plainToken);
+
+        return match (true) {
+            $known === null => 'If this token came from OAuth, authorize the client again; otherwise create a new API token in the Statamic MCP dashboard',
+            $known->oauthClientId !== null => 'Authorize the client again through OAuth to get a new access token for this endpoint',
+            default => 'Create a new API token in the Statamic MCP dashboard',
+        };
     }
 
     /**
