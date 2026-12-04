@@ -108,6 +108,8 @@ const props = defineProps({
     admin: { type: Boolean, default: false },
     availableUsers: { type: Array, default: () => [] },
     availableTools: { type: Array, default: () => [] },
+    // AuditStatus::options(): every status an audit record is written with.
+    statuses: { type: Array, default: () => [] },
 });
 
 const auditEntries = ref([]);
@@ -121,10 +123,8 @@ let auditRequest;
 
 const toolOptions = computed(() => [{ value: '', label: __('statamic-mcp::cp.all_tools') }, ...props.availableTools.map(tool => ({ value: tool, label: tool }))]);
 const userOptions = computed(() => [{ value: '', label: __('statamic-mcp::cp.all_users') }, { value: 'cli', label: 'CLI' }, ...props.availableUsers.map(user => ({ value: 'user:' + user.id, label: user.name || user.email }))]);
-const statusOptions = [
-    { value: '', label: __('statamic-mcp::cp.all_statuses') }, { value: 'success', label: __('statamic-mcp::cp.success') },
-    { value: 'error', label: __('statamic-mcp::cp.error') }, { value: 'validation_error', label: __('statamic-mcp::cp.validation_error') }, { value: 'timeout', label: __('statamic-mcp::cp.timeout') },
-];
+const statusOptions = computed(() => [{ value: '', label: __('statamic-mcp::cp.all_statuses') }, ...props.statuses.map(({ value, label }) => ({ value, label }))]);
+const statusesByValue = computed(() => Object.fromEntries(props.statuses.map(status => [status.value, status])));
 const hasAuditFilters = computed(() => Object.values(auditFilter.value).some(Boolean));
 const auditDetails = computed(() => {
     const entry = selectedAuditEntry.value;
@@ -146,12 +146,11 @@ function openAuditDetail(entry) {
 }
 
 function statusColor(status) {
-    return { success: 'green', error: 'red', failed: 'red', validation_error: 'orange', timeout: 'yellow', warning: 'yellow' }[status] || 'default';
+    return statusesByValue.value[status]?.color || 'default';
 }
 
 function statusLabel(status) {
-    return ['success', 'error', 'failed', 'validation_error', 'timeout', 'warning'].includes(status)
-        ? __(`statamic-mcp::cp.statuses.${status}`) : (status || __('statamic-mcp::cp.unknown'));
+    return statusesByValue.value[status]?.label || status || __('statamic-mcp::cp.unknown');
 }
 
 async function loadAudit(page = 1) {

@@ -6,6 +6,7 @@ namespace Cboxdk\StatamicMcp\Tests\Feature;
 
 use Cboxdk\StatamicMcp\Auth\TokenScope;
 use Cboxdk\StatamicMcp\OAuth\Contracts\OAuthDriver;
+use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Cboxdk\StatamicMcp\Tests\Concerns\CreatesAuthenticatedUser;
 use Cboxdk\StatamicMcp\Tests\TestCase;
 use Illuminate\Support\Arr;
@@ -99,8 +100,8 @@ class ControlPanelTranslationsTest extends TestCase
         foreach (['bearer', 'oauth', 'stdio'] as $mode) {
             $this->assertArrayHasKey('statamic-mcp::cp.connection_modes.' . $mode, $catalog);
         }
-        foreach (['success', 'error', 'failed', 'validation_error', 'timeout', 'warning'] as $status) {
-            $this->assertArrayHasKey('statamic-mcp::cp.statuses.' . $status, $catalog);
+        foreach (AuditStatus::cases() as $status) {
+            $this->assertArrayHasKey('statamic-mcp::cp.statuses.' . $status->value, $catalog);
         }
     }
 

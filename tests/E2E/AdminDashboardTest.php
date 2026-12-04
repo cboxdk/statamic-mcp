@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cboxdk\StatamicMcp\Tests\E2E;
 
 use Cboxdk\StatamicMcp\Auth\TokenService;
+use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Cboxdk\StatamicMcp\Tests\Concerns\CreatesAuthenticatedUser;
 use Cboxdk\StatamicMcp\Tests\TestCase;
 use Inertia\Testing\AssertableInertia;
@@ -94,5 +95,18 @@ class AdminDashboardTest extends TestCase
                 && collect($tools)->contains('statamic-entries-write')
                 && collect($tools)->contains('statamic-discover')
                 && ! collect($tools)->contains('statamic-entries')));
+    }
+
+    public function test_both_activity_panels_offer_every_status_audit_records_are_written_with(): void
+    {
+        $statuses = array_map(fn (AuditStatus $status): string => $status->value, AuditStatus::cases());
+
+        $this->actingAsAdmin();
+        foreach (['statamic-mcp.admin', 'statamic-mcp.dashboard'] as $route) {
+            $this->get(cp_route($route))
+                ->assertOk()
+                ->assertInertia(fn (AssertableInertia $page) => $page->where('auditStatuses', fn ($options) => collect($options)->pluck('value')->all() === $statuses
+                    && collect($options)->every(fn ($option) => $option['label'] !== '' && $option['color'] !== '')));
+        }
     }
 }

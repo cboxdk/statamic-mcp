@@ -13,6 +13,7 @@ use Cboxdk\StatamicMcp\Http\Controllers\CP\Concerns\ResolvesUserId;
 use Cboxdk\StatamicMcp\Mcp\Servers\StatamicMcpServer;
 use Cboxdk\StatamicMcp\Services\ClientConfigGenerator;
 use Cboxdk\StatamicMcp\Services\StatsService;
+use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Cboxdk\StatamicMcp\Storage\Tokens\McpTokenData;
 use Cboxdk\StatamicMcp\Support\McpConfig;
 use Illuminate\Http\Request;
@@ -69,6 +70,7 @@ class DashboardController extends CpController
             'oauthEnabled' => (bool) config('statamic.mcp.oauth.enabled', true),
             'mcpEndpoint' => $this->getMcpEndpoint(),
             'maxTokenLifetimeDays' => McpConfig::optionalInt('security.max_token_lifetime_days', 365),
+            'auditStatuses' => AuditStatus::options(),
         ]);
     }
 
@@ -106,6 +108,7 @@ class DashboardController extends CpController
             'capabilityOffer' => app(PersonalTokenConsent::class)->offer(request()),
             'availableUsers' => $availableUsers,
             'availableTools' => $toolNames,
+            'auditStatuses' => AuditStatus::options(),
             'clients' => $this->configGenerator->getAvailableClients(),
             'systemStats' => $this->statsService->getSystemStats(),
             'webEnabled' => (bool) config('statamic.mcp.web.enabled', false),

@@ -12,7 +12,7 @@
             <TokenList admin :tokens="allTokens" :clients="clients" :web-enabled="webEnabled" :available-scopes="availableScopes" :http-profile="httpProfile" :scope-restrictions="scopeRestrictions" :capability-offer="capabilityOffer" :max-token-lifetime-days="maxTokenLifetimeDays" />
         </ui-tab-content>
         <ui-tab-content name="activity">
-            <ActivityPanel admin :active="activeTab === 'activity'" :available-users="availableUsers" :available-tools="availableTools" />
+            <ActivityPanel admin :active="activeTab === 'activity'" :available-users="availableUsers" :available-tools="availableTools" :statuses="auditStatuses" />
         </ui-tab-content>
         <ui-tab-content name="system">
             <div class="mt-4 space-y-6">
@@ -54,6 +54,7 @@ defineProps({
     webEnabled: { type: Boolean, default: false },
     mcpEndpoint: { type: String, default: '' },
     maxTokenLifetimeDays: { type: Number, default: null },
+    auditStatuses: { type: Array, default: () => [] },
 });
 const initialTab = new URLSearchParams(window.location.search).get('tab');
 const activeTab = ref(['activity', 'system'].includes(initialTab) ? initialTab : 'tokens');

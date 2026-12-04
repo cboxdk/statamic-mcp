@@ -10,6 +10,7 @@ use Cboxdk\StatamicMcp\Actions\Contracts\ActorScope;
 use Cboxdk\StatamicMcp\Actions\Contracts\Authorizer;
 use Cboxdk\StatamicMcp\Actions\Operations\Operation;
 use Cboxdk\StatamicMcp\Actions\Operations\OperationCoordinator;
+use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\Str;
 use Statamic\Auth\PermissionCache;
@@ -141,13 +142,13 @@ final class ActionExecutor
             $effects = $result->replayed ? 'none' : 'committed';
             $visible = $policy->filterResult($input, $result->data, $context);
             $this->schemas->validate($visible, $action->outputSchema);
-            $this->audit->outcome($action, $context, $executionId, $result->replayed ? 'replayed' : 'completed', $result->replayed ? 'none' : 'committed');
+            $this->audit->outcome($action, $context, $executionId, $result->replayed ? AuditStatus::Replayed : AuditStatus::Completed, $result->replayed ? 'none' : 'committed');
             $this->emit($action, $context, $result->replayed ? 'replayed' : 'completed', $result->replayed ? 'none' : 'committed', $start, $executionId);
 
             return $visible;
         } catch (\Throwable $error) {
             if ($action->effect !== ActionEffect::Read) {
-                $this->audit->outcome($action, $context, $executionId, $started ? 'failed' : 'denied', $effects);
+                $this->audit->outcome($action, $context, $executionId, $started ? AuditStatus::Failed : AuditStatus::Denied, $effects);
             }
             $this->emit($action, $context, $started ? 'failed' : 'denied', $effects, $start, $executionId);
             throw $error;

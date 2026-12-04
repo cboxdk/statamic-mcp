@@ -46,7 +46,7 @@
             </ui-tab-content>
 
             <ui-tab-content name="activity">
-                <ActivityPanel :active="activeTab === 'activity'" />
+                <ActivityPanel :active="activeTab === 'activity'" :statuses="auditStatuses" />
             </ui-tab-content>
         </ui-tabs>
     </div>
@@ -71,6 +71,7 @@ const props = defineProps({
     oauthEnabled: { type: Boolean, default: false },
     mcpEndpoint: { type: String, default: '' },
     maxTokenLifetimeDays: { type: Number, default: null },
+    auditStatuses: { type: Array, default: () => [] },
 });
 
 const activeTab = ref('connect');

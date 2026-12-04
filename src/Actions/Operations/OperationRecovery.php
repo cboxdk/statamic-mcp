@@ -7,6 +7,7 @@ namespace Cboxdk\StatamicMcp\Actions\Operations;
 use Cboxdk\StatamicMcp\Actions\Contracts\OperationStore;
 use Cboxdk\StatamicMcp\Contracts\AuditStore;
 use Cboxdk\StatamicMcp\Contracts\DurableAuditStore;
+use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Illuminate\Contracts\Encryption\Encrypter;
 
 /** Trusted local administration only. Never retries a handler or reopens a handle. */
@@ -41,7 +42,7 @@ final class OperationRecovery
             throw new \LogicException('Reconciliation requires durable audit.');
         }
         $this->audit->writeDurable(['level' => 'info', 'message' => 'Operation reconciliation admitted',
-            'tool' => 'operation-recovery', 'status' => 'admitted', 'timestamp' => gmdate('c'),
+            'tool' => 'operation-recovery', 'status' => AuditStatus::Admitted->value, 'timestamp' => gmdate('c'),
             'metadata' => ['schema' => 1, 'operation_id' => $operation->id, 'expected_version' => $expectedVersion,
                 'reported_outcome' => $outcome]]);
         if (! $this->store->transition($operation, $next)) {

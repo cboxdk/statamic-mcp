@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cboxdk\StatamicMcp\Mcp\Support;
 
 use Cboxdk\StatamicMcp\Contracts\AuditStore;
+use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Cboxdk\StatamicMcp\Storage\Tokens\McpTokenData;
 use Statamic\Contracts\Auth\User;
 
@@ -59,6 +60,7 @@ class ToolLogger
      * Log a complete tool call (one entry per execution).
      *
      * @param  array<string, mixed>  $arguments
+     * @param  string  $status  an AuditStatus value
      * @param  array<string, mixed>|null  $result
      */
     public static function logToolCall(
@@ -76,7 +78,7 @@ class ToolLogger
         }
 
         $entry = [
-            'level' => in_array($status, ['success', 'warning'], true) ? 'info' : 'error',
+            'level' => in_array($status, [AuditStatus::Success->value, AuditStatus::Warning->value], true) ? 'info' : 'error',
             'message' => self::buildMessage($toolName, $action, $status),
             'tool' => $toolName,
             'status' => $status,
@@ -143,7 +145,7 @@ class ToolLogger
             'level' => 'warning',
             'message' => 'Performance Warning',
             'tool' => $toolName,
-            'status' => 'warning',
+            'status' => AuditStatus::Warning->value,
             'warning' => $warning,
             'duration_ms' => round($duration * 1000, 2),
             'timestamp' => now()->toIso8601String(),
