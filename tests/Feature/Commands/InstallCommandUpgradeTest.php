@@ -160,3 +160,17 @@ it('refuses installation with cached configuration before writing a different pr
     expect(File::get(base_path('.env')))->toBe("STATAMIC_MCP_STDIO_PROFILE=read_only\n")
         ->and(File::exists(base_path('.ai/guidelines/statamic-mcp.md')))->toBeFalse();
 });
+
+it('refuses an upgrade with HTTP enabled but no HTTP profile, and saves an explicit one', function () {
+    File::put(base_path('.env'), "STATAMIC_MCP_WEB_ENABLED=true\n");
+    config(['statamic.mcp.web.enabled' => true, 'statamic.mcp.profiles.http' => null]);
+
+    $this->artisan('mcp:statamic:install', ['--upgrade' => true, '--profile' => 'read_only', '--skip-migrations' => true, '--no-interaction' => true])
+        ->expectsOutputToContain('Choose --http-profile=')->assertExitCode(1);
+    expect(File::get(base_path('.env')))->toBe("STATAMIC_MCP_WEB_ENABLED=true\n");
+
+    $this->artisan('mcp:statamic:install', ['--upgrade' => true, '--profile' => 'read_only', '--http-profile' => 'editor', '--skip-migrations' => true, '--no-interaction' => true])
+        ->expectsOutputToContain('Saved STATAMIC_MCP_HTTP_PROFILE=editor');
+    expect(File::get(base_path('.env')))->toContain("STATAMIC_MCP_HTTP_PROFILE=editor\n", "STATAMIC_MCP_STDIO_PROFILE=read_only\n")
+        ->and(config('statamic.mcp.profiles.http'))->toBe('editor');
+});

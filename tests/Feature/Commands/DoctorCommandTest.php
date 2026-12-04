@@ -157,3 +157,24 @@ it('warns when approvals are on but Statamic elevated sessions are off', functio
     config(['statamic.mcp.confirmation.enabled' => false]);
     expect(collect(mcpDoctorReport()['checks'])->keyBy('id'))->not->toHaveKey('approvals.elevated_session');
 });
+
+it('applies the runtime defaults to v4 keys missing from a config published under v3', function () {
+    // mergeConfigFrom only merges top-level keys, so a v3 config lacks these nested v4 keys.
+    $security = config('statamic.mcp.security');
+    unset($security['url_import'], $security['max_input_bytes'], $security['max_input_values'], $security['max_input_depth']);
+    $oauth = config('statamic.mcp.oauth');
+    unset($oauth['cimd_block_private_ips']);
+    config(['statamic.mcp.security' => $security, 'statamic.mcp.oauth' => $oauth]);
+
+    $checks = collect(mcpDoctorReport()['checks'])->keyBy('id');
+    foreach (['security.url_import.block_private_ips', 'oauth.cimd_block_private_ips', 'budget.max_input_bytes',
+        'budget.max_input_values', 'budget.max_input_depth'] as $id) {
+        expect($checks[$id]['status'])->toBe('pass');
+    }
+
+    // An explicit unsafe value still fails; only a missing key gets the default.
+    config(['statamic.mcp.oauth.cimd_block_private_ips' => null, 'statamic.mcp.security.max_input_values' => null]);
+    $checks = collect(mcpDoctorReport()['checks'])->keyBy('id');
+    expect($checks['oauth.cimd_block_private_ips']['status'])->toBe('fail')
+        ->and($checks['budget.max_input_values']['status'])->toBe('fail');
+});

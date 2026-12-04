@@ -19,9 +19,11 @@ use function Laravel\Prompts\select;
 
 class InstallCommand extends Command
 {
-    protected $signature = 'mcp:statamic:install {--profile= : Explicit stdio profile: read_only, editor or operator} {--force : Overwrite existing configuration} {--upgrade : Treat this as an upgrade of an existing installation} {--skip-migrations : Skip database migrations} {--debug : Show debug information}';
+    protected $signature = 'mcp:statamic:install {--profile= : Explicit stdio profile: read_only, editor or operator} {--http-profile= : Explicit HTTP profile when the HTTP endpoint is enabled: read_only, editor or operator} {--force : Overwrite existing configuration} {--upgrade : Treat this as an upgrade of an existing installation} {--skip-migrations : Skip database migrations} {--debug : Show debug information}';
 
     private string $stdioProfile;
+
+    private ?string $httpProfile = null;
 
     protected $description = 'Install Statamic MCP Server, or upgrade an existing installation, and configure AI assistants';
 
@@ -46,6 +48,22 @@ class InstallCommand extends Command
         }
         $this->stdioProfile = $profile;
 
+        // An enabled HTTP endpoint without a profile refuses every call, which
+        // is what a v3 config upgraded without this setting would do.
+        $httpOption = $this->option('http-profile');
+        if ($httpOption !== null || config('statamic.mcp.web.enabled') === true) {
+            $http = $httpOption ?? config('statamic.mcp.profiles.http');
+            if (! is_string($http) || ! in_array($http, self::PROFILES, true)) {
+                if (! $this->input->isInteractive() || $httpOption !== null) {
+                    $this->error('The HTTP endpoint is enabled. Choose --http-profile=read_only, --http-profile=editor or --http-profile=operator before installing.');
+
+                    return self::FAILURE;
+                }
+                $http = $this->askForProfile('http');
+            }
+            $this->httpProfile = $http;
+        }
+
         $this->info(($upgrading ? 'Upgrading' : 'Installing') . ' Statamic MCP Server with stdio profile: ' . $profile);
         $this->newLine();
 
@@ -60,7 +78,10 @@ class InstallCommand extends Command
             $this->publishConfiguration();
         }
 
-        $this->writeProfileToEnv();
+        $this->writeProfileToEnv('stdio', $this->stdioProfile);
+        if ($this->httpProfile !== null) {
+            $this->writeProfileToEnv('http', $this->httpProfile);
+        }
         $this->runMigrations();
 
         if ($upgrading) {
@@ -139,10 +160,12 @@ class InstallCommand extends Command
         }
     }
 
-    protected function askForProfile(): string
+    protected function askForProfile(string $transport = 'stdio'): string
     {
         $choice = select(
-            label: 'What may AI assistants do through the local (stdio) server?',
+            label: $transport === 'http'
+                ? 'What may AI assistants do through the HTTP endpoint? Tokens and Statamic permissions still apply.'
+                : 'What may AI assistants do through the local (stdio) server?',
             options: [
                 'read_only' => 'Read only: inspect content and structure, change nothing',
                 'editor' => 'Editor: draft and edit unpublished entries',
@@ -158,33 +181,34 @@ class InstallCommand extends Command
      * Persist the chosen profile so `mcp:start` works without flags. An
      * existing value is only replaced after confirmation.
      */
-    protected function writeProfileToEnv(): void
+    protected function writeProfileToEnv(string $transport, string $profile): void
     {
+        $key = 'STATAMIC_MCP_' . strtoupper($transport) . '_PROFILE';
         $envPath = base_path('.env');
         if (! File::exists($envPath)) {
-            $this->line("ℹ️  No .env file found. Set STATAMIC_MCP_STDIO_PROFILE={$this->stdioProfile} in your environment.");
+            $this->line("ℹ️  No .env file found. Set {$key}={$profile} in your environment.");
             $this->newLine();
 
             return;
         }
 
         $env = File::get($envPath);
-        $line = 'STATAMIC_MCP_STDIO_PROFILE=' . $this->stdioProfile;
+        $line = $key . '=' . $profile;
 
-        if (preg_match('/^STATAMIC_MCP_STDIO_PROFILE=(.*)$/m', $env, $match) === 1) {
-            if (trim($match[1]) === $this->stdioProfile) {
+        if (preg_match('/^' . $key . '=(.*)$/m', $env, $match) === 1) {
+            if (trim($match[1]) === $profile) {
                 return;
             }
-            if (! $this->confirm("Change STATAMIC_MCP_STDIO_PROFILE in .env from '" . trim($match[1]) . "' to '{$this->stdioProfile}'?", true)) {
+            if (! $this->confirm("Change {$key} in .env from '" . trim($match[1]) . "' to '{$profile}'?", true)) {
                 return;
             }
-            File::put($envPath, (string) preg_replace('/^STATAMIC_MCP_STDIO_PROFILE=.*$/m', $line, $env));
+            File::put($envPath, (string) preg_replace('/^' . $key . '=.*$/m', $line, $env));
         } else {
             File::append($envPath, (str_ends_with($env, "\n") || $env === '' ? '' : "\n") . $line . "\n");
         }
 
         // Doctor runs in this process; .env changes do not reload Laravel config.
-        config(['statamic.mcp.profiles.stdio' => $this->stdioProfile]);
+        config(["statamic.mcp.profiles.{$transport}" => $profile]);
         $this->info("✅ Saved {$line} to .env");
         $this->newLine();
     }

@@ -41,6 +41,8 @@ These notes describe the v4 development branch, not a published release.
 
 - Reduced repeated catalog descriptions while preserving every input/output validation constraint, action argument declaration and read/write annotation. All tools remain directly listed by default; searchable catalog remains opt-in.
 - Repeated built-in output-schema fragments share local `$defs` only when doing so reduces their serialized size. Each tool remains self-contained; input schemas and integration-owned output schemas are unchanged.
+- `mcp:statamic:install` asks for the HTTP profile when the HTTP endpoint is enabled (`--http-profile=` without a prompt) and saves `STATAMIC_MCP_HTTP_PROFILE`. Non-interactive runs without one fail before changing anything; previously an upgraded site kept an endpoint that refused every call.
+- `mcp:doctor` applies the runtime defaults to private-network blocking and input budgets missing from a config published under v3, instead of failing them. Explicitly unsafe or empty values still fail.
 
 ### Changed (breaking)
 

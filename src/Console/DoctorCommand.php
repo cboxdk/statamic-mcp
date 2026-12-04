@@ -91,13 +91,15 @@ final class DoctorCommand extends Command
                 ? 'Every proxy is trusted. Configure trustProxies in bootstrap/app.php for your ingress only, unless the app is reachable through it alone.'
                 : 'Forwarded headers are trusted only from configured proxies, if any.');
         }
+        // Same defaults as the runtime: a v3 config published before these keys
+        // existed leaves them unset, and the fetchers then block private networks.
         foreach (['security.url_import.block_private_ips', 'oauth.cimd_block_private_ips'] as $key) {
-            $blocked = config("statamic.mcp.{$key}") === true;
+            $blocked = config("statamic.mcp.{$key}", true) === true;
             $add($key, $blocked ? 'pass' : 'fail', $blocked
                 ? 'Private network fetches are blocked.' : "Set statamic.mcp.{$key}=true before accepting remote input.");
         }
-        foreach (['max_input_bytes', 'max_input_values', 'max_input_depth'] as $key) {
-            $value = config("statamic.mcp.security.{$key}");
+        foreach (['max_input_bytes' => 16777216, 'max_input_values' => 20000, 'max_input_depth' => 64] as $key => $default) {
+            $value = config("statamic.mcp.security.{$key}", $default);
             $valid = is_int($value) && $value > 0;
             $add("budget.{$key}", $valid ? 'pass' : 'fail', $valid
                 ? 'A positive input budget is configured.' : "Set statamic.mcp.security.{$key} to a positive integer.");

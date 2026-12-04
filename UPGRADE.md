@@ -27,10 +27,17 @@ See [Forms](docs/tools/forms.md) for actions and input shapes.
 ## Steps
 
 1. Back up `storage/statamic-mcp/` (or the MCP tables) and your config.
-2. `composer require cboxdk/statamic-mcp:^4.0`
+2. `composer require cboxdk/statamic-mcp:^4.0 -W`. If Composer reports that
+   `statamic/cms` 6.44 conflicts with `statamic/eloquent-driver` below 5.14, raise
+   that constraint and update both in the same command, for example
+   `composer require cboxdk/statamic-mcp:^4.0 statamic/eloquent-driver:^5.14 -W`.
 3. `php artisan mcp:statamic:install --upgrade` keeps your config, asks for the
    stdio profile (`read_only`, `editor` or `operator`), runs migrations and shows
-   the token plan below. It separately asks before migrating project-local client permissions.
+   the token plan below. When the HTTP endpoint is enabled it also asks for the HTTP
+   profile (`--http-profile=` without a prompt); without one, every HTTP call is refused.
+   It separately asks before migrating project-local client permissions. A config
+   published under v3 lacks the new nested v4 settings; they fall back to the package
+   defaults, which doctor reports. Compare with the published v4 config to tune them.
 4. `php artisan mcp:doctor` checks HTTPS, origins, debug mode, trusted proxies,
    profiles, storage contracts and how many tokens v4 affects. It changes nothing.
 5. `php artisan mcp:migrate-v4` shows token and client-permission changes as a dry run. Run it again
