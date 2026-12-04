@@ -174,16 +174,19 @@ it('runs the call once when an authority approves, and not when it rejects', fun
     expect(chDelete(['approval_id' => $id])['data'])->toHaveKey('approval_replay', true);
 });
 
-it('records an authority rejection, and drops the approval from the page once decided', function () {
+it('records an authority rejection when the agent retries, and drops the approval from the page then', function () {
     config(['statamic.mcp.approvals.channels' => ChTestAuthority::class]);
     $id = chDelete()['data']['approval_id'];
 
     $this->get(cp_route('statamic-mcp.approvals.index'))->assertInertia(fn ($page) => $page->has('approvals', 1));
 
+    // Loading the page never asks the authority: no network call in a page render.
     ChTestAuthority::$next = false;
-    $this->get(cp_route('statamic-mcp.approvals.index'))->assertInertia(fn ($page) => $page->has('approvals', 0));
+    $this->get(cp_route('statamic-mcp.approvals.index'))->assertInertia(fn ($page) => $page->has('approvals', 1));
+
     expect(chDelete(['approval_id' => $id])['data']['code'])->toBe('APPROVAL_REJECTED')
         ->and(Entry::find('ch-one'))->not->toBeNull();
+    $this->get(cp_route('statamic-mcp.approvals.index'))->assertInertia(fn ($page) => $page->has('approvals', 0));
 });
 
 it('lets a Control Panel decision stand over a later authority answer', function () {

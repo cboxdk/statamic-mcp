@@ -52,7 +52,8 @@ final class Approvals
         $prepared = new Operation($intent->operationId, $intent->bindingDigest, OperationState::Prepared, 1,
             now()->getTimestamp() + $this->ttlSeconds,
             encryptedIntent: $this->encrypter->encrypt($intent->toJson(), false),
-            encryptedPreview: $this->encrypter->encrypt($json, false));
+            encryptedPreview: $this->encrypter->encrypt($json, false),
+            approver: $this->approverKeys($intent->actorId)[0]);
         if (! $this->store->create($prepared)) {
             throw new \RuntimeException('Cannot reserve an approval.');
         }
@@ -67,22 +68,18 @@ final class Approvals
     }
 
     /**
-     * Approvals waiting for this actor, newest last.
+     * Approvals waiting for this actor, oldest first.
+     *
+     * Never asks an authority (Cbox ID) for an answer: that would put a
+     * network call in every page load. An answer given elsewhere is recorded
+     * when the agent retries the call (execute()), which is when it matters.
      *
      * @return list<array{id: string, expires_at: int, requested_at: int, preview: array<string, mixed>}>
      */
     public function pendingFor(string $actorId, int $limit = 50): array
     {
         $pending = [];
-        foreach ($this->store->awaitingApproval(1000) as $operation) {
-            try {
-                $intent = $this->coordinator->intent($operation);
-            } catch (\Throwable) {
-                continue;
-            }
-            if (! hash_equals($intent->actorId, $actorId) || $this->settle($operation, $actorId) !== null) {
-                continue;
-            }
+        foreach ($this->awaitingFor($actorId) as [$operation, $intent]) {
             $pending[] = ['id' => $operation->id, 'expires_at' => $operation->expiresAt,
                 'requested_at' => $intent->preparedAt, 'preview' => $this->preview($operation)];
             if (count($pending) >= $limit) {
@@ -96,22 +93,51 @@ final class Approvals
     /** Stored pending approvals, without polling external authorities. */
     public function pendingCountFor(string $actorId): int
     {
-        $count = 0;
-        // A navigation badge must not poll external authorities or settle approvals.
+        return count($this->awaitingFor($actorId));
+    }
+
+    /**
+     * This actor's unexpired approvals with their intents.
+     *
+     * Records carry a keyed hash of their actor, so other people's approvals
+     * are skipped without being decrypted. The decrypted intent still decides.
+     *
+     * @return list<array{Operation, OperationIntent}>
+     */
+    private function awaitingFor(string $actorId): array
+    {
+        $keys = $this->approverKeys($actorId);
+        $found = [];
         foreach ($this->store->awaitingApproval(1000) as $operation) {
-            if ($operation->expiresAt <= now()->getTimestamp()) {
+            if ($operation->expiresAt <= now()->getTimestamp()
+                || ($operation->approver !== null && ! in_array($operation->approver, $keys, true))) {
                 continue;
             }
             try {
-                if (hash_equals($this->coordinator->intent($operation)->actorId, $actorId)) {
-                    $count++;
-                }
+                $intent = $this->coordinator->intent($operation);
             } catch (\Throwable) {
                 continue;
             }
+            if (hash_equals($intent->actorId, $actorId)) {
+                $found[] = [$operation, $intent];
+            }
         }
 
-        return $count;
+        return $found;
+    }
+
+    /**
+     * The approver hash for this actor under each application key, current
+     * first, so approvals recorded before a key rotation are still found.
+     *
+     * @return non-empty-list<string>
+     */
+    private function approverKeys(string $actorId): array
+    {
+        return array_map(
+            fn (string $key): string => hash_hmac('sha256', 'statamic-mcp.approver:' . $actorId, $key),
+            array_values($this->encrypter->getAllKeys()) ?: [$this->encrypter->getKey()],
+        );
     }
 
     /** The pending request this actor may decide on, or null. */

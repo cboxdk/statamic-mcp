@@ -78,6 +78,7 @@ final class DatabaseOperationStore implements OperationStore
         if ($next->id !== $expected->id || $next->bindingDigest !== $expected->bindingDigest
             || $next->encryptedIntent !== $expected->encryptedIntent
             || $next->encryptedPreview !== $expected->encryptedPreview
+            || $next->approver !== $expected->approver
             || ($next->encryptedReconciliation !== $expected->encryptedReconciliation
                 && ! ($expected->state === OperationState::OutcomeUnknown && $next->state === OperationState::Reconciled))
             || ($next->expiresAt !== $expected->expiresAt

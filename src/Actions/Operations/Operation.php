@@ -17,6 +17,9 @@ final readonly class Operation
         public ?string $encryptedReconciliation = null,
         // What a person is asked to approve. Immutable, like the intent.
         public ?string $encryptedPreview = null,
+        // Keyed hash of the actor an approval waits for, so a listing can skip
+        // other people's approvals without decrypting them. Immutable.
+        public ?string $approver = null,
     ) {
         if (! preg_match('/^[a-f0-9]{64}$/D', $id) || ! preg_match('/^[a-f0-9]{64}$/D', $bindingDigest)
             || $version < 1 || $expiresAt < 1 || ($encryptedResult !== null && strlen($encryptedResult) > 2_097_152)) {
@@ -27,6 +30,9 @@ final readonly class Operation
         }
         if ($encryptedPreview !== null && ($encryptedPreview === '' || strlen($encryptedPreview) > 131072)) {
             throw new \InvalidArgumentException('Invalid encrypted operation preview.');
+        }
+        if ($approver !== null && ! preg_match('/^[a-f0-9]{64}$/D', $approver)) {
+            throw new \InvalidArgumentException('Invalid operation approver.');
         }
         if (($state === OperationState::Reconciled) !== ($encryptedReconciliation !== null)
             || ($encryptedReconciliation !== null && ($encryptedReconciliation === '' || strlen($encryptedReconciliation) > 32768))) {
@@ -49,10 +55,10 @@ final readonly class Operation
             throw new \LogicException('Expired operation cannot start.');
         }
 
-        return new self($this->id, $this->bindingDigest, $next, $this->version + 1, $retainUntil ?? $this->expiresAt, $encryptedResult, $this->encryptedIntent, $encryptedReconciliation, $this->encryptedPreview);
+        return new self($this->id, $this->bindingDigest, $next, $this->version + 1, $retainUntil ?? $this->expiresAt, $encryptedResult, $this->encryptedIntent, $encryptedReconciliation, $this->encryptedPreview, $this->approver);
     }
 
-    /** @return array{id: string, binding: string, state: string, version: int, expires_at: int, result: ?string, intent: ?string, reconciliation?: string, preview?: string} */
+    /** @return array{id: string, binding: string, state: string, version: int, expires_at: int, result: ?string, intent: ?string, reconciliation?: string, preview?: string, approver?: string} */
     public function toArray(): array
     {
         $data = ['id' => $this->id, 'binding' => $this->bindingDigest, 'state' => $this->state->value,
@@ -63,6 +69,9 @@ final readonly class Operation
         }
         if ($this->encryptedPreview !== null) {
             $data['preview'] = $this->encryptedPreview;
+        }
+        if ($this->approver !== null) {
+            $data['approver'] = $this->approver;
         }
 
         return $data;
@@ -77,10 +86,11 @@ final readonly class Operation
             || (! is_string($value['result']) && $value['result'] !== null)
             || (isset($value['intent']) && ! is_string($value['intent']))
             || (isset($value['reconciliation']) && ! is_string($value['reconciliation']))
-            || (isset($value['preview']) && ! is_string($value['preview']))) {
+            || (isset($value['preview']) && ! is_string($value['preview']))
+            || (isset($value['approver']) && ! is_string($value['approver']))) {
             throw new \RuntimeException('Corrupt operation record.');
         }
 
-        return new self($value['id'], $value['binding'], OperationState::from($value['state']), $value['version'], $value['expires_at'], $value['result'], $value['intent'] ?? null, $value['reconciliation'] ?? null, $value['preview'] ?? null);
+        return new self($value['id'], $value['binding'], OperationState::from($value['state']), $value['version'], $value['expires_at'], $value['result'], $value['intent'] ?? null, $value['reconciliation'] ?? null, $value['preview'] ?? null, $value['approver'] ?? null);
     }
 }
