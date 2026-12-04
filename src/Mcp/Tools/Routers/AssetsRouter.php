@@ -644,6 +644,15 @@ class AssetsRouter extends BaseRouter
             return $this->createErrorResponse($target)->toArray();
         }
         $oldPath = $asset->path();
+        // Statamic's move() renames over whatever is at the destination.
+        // Refuse like copy does, but let a case-only rename through on a
+        // case-insensitive disk, where the "existing" file is the asset itself.
+        $newPath = ltrim($target['folder'] . '/' . AssetUploader::getSafeFilename($target['filename']) . '.' . $asset->extension(), '/');
+        $disk = $asset->container()->disk();
+        if ($newPath !== $oldPath && $disk->exists($newPath)
+            && (strcasecmp($newPath, $oldPath) !== 0 || in_array($newPath, $disk->filesystem()->files($target['folder']), true))) {
+            return $this->createErrorResponse("An asset already exists at {$container}::{$newPath}")->toArray();
+        }
         $this->persistStatamic(function () use ($asset, $target, $oldPath): void {
             $asset->move($target['folder'], $target['filename']);
             // Native move() ignores a filesystem adapter's false return.

@@ -393,10 +393,47 @@ class AssetsRouterTest extends TestCase
             'destination' => 'moved.txt',
         ]);
 
-        // Move operations may fail in test environment due to Stache not indexing files
-        // This test primarily validates the router dispatches to the correct handler
-        $this->assertIsArray($result);
-        $this->assertArrayHasKey('success', $result);
+        $this->assertTrue($result['success'], json_encode($result));
+        $this->assertSame('original.txt', $result['data']['asset']['old_path']);
+        $this->assertSame('moved.txt', $result['data']['asset']['new_path']);
+        $this->assertFalse(Storage::disk('assets')->exists('original.txt'));
+        $this->assertSame('content', Storage::disk('assets')->get('moved.txt'));
+    }
+
+    public function test_move_refuses_to_overwrite_an_existing_file(): void
+    {
+        $this->createContainerWithPermissions('move_test', 'Move Test');
+
+        Storage::disk('assets')->put('original.txt', 'content');
+        Storage::disk('assets')->put('archive/taken.txt', 'other');
+
+        $result = $this->router->execute([
+            'action' => 'move',
+            'resource_type' => 'asset',
+            'container' => 'move_test',
+            'path' => 'original.txt',
+            'destination' => 'archive/taken.txt',
+        ]);
+
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('An asset already exists at move_test::archive/taken.txt', $result['errors'][0]);
+        $this->assertSame('other', Storage::disk('assets')->get('archive/taken.txt'));
+        $this->assertSame('content', Storage::disk('assets')->get('original.txt'));
+
+        // A folder destination that already holds a file of the same name.
+        Storage::disk('assets')->put('archive/original.txt', 'older');
+        $result = $this->router->execute([
+            'action' => 'move',
+            'resource_type' => 'asset',
+            'container' => 'move_test',
+            'path' => 'original.txt',
+            'destination' => 'archive/',
+        ]);
+
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('already exists', $result['errors'][0]);
+        $this->assertSame('older', Storage::disk('assets')->get('archive/original.txt'));
+        $this->assertSame('content', Storage::disk('assets')->get('original.txt'));
     }
 
     public function test_copy_asset(): void
@@ -546,9 +583,11 @@ class AssetsRouterTest extends TestCase
             'destination' => 'moved.txt',
         ]);
 
-        // v6: Container-level permissions removed, move is attempted (may fail in test env due to Stache)
-        $this->assertIsArray($result);
-        $this->assertArrayHasKey('success', $result);
+        // v6: Container-level permissions removed, so the move happens.
+        $this->assertTrue($result['success'], json_encode($result));
+        $this->assertSame('moved.txt', $result['data']['asset']['path']);
+        $this->assertFalse(Storage::disk('assets')->exists('test.txt'));
+        $this->assertSame('content', Storage::disk('assets')->get('moved.txt'));
     }
 
     public function test_rename_not_allowed(): void
