@@ -6,7 +6,7 @@
             {{ __('statamic-mcp::cp.approvals_help') }}
         </ui-description>
 
-        <ui-card v-if="pushKey && pushState !== 'on'">
+        <ui-card v-if="pushKey && pushSupported && pushState !== 'on' && pushState !== 'checking'">
             <div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="text-sm">
                     <div class="font-semibold">{{ __('statamic-mcp::cp.notification_heading') }}</div>
@@ -16,7 +16,7 @@
                 </div>
                 <ui-button :text="__('statamic-mcp::cp.enable_notifications')" :disabled="pushState === 'busy' || pushState === 'blocked'" @click="enablePush" />
             </div>
-            <p v-if="pushState === 'blocked'" class="px-4 pb-4 text-xs text-gray-500">{{ __('statamic-mcp::cp.notifications_blocked') }}</p>
+            <p v-if="pushState === 'blocked'" class="px-4 pb-4 text-xs text-gray-500 dark:text-gray-400">{{ __('statamic-mcp::cp.notifications_blocked') }}</p>
         </ui-card>
 
         <ui-alert v-if="error" variant="error">
@@ -38,7 +38,7 @@
                 {{ __('statamic-mcp::cp.id_promotion') }}
                 <a href="https://cboxid.com" target="_blank" rel="noopener" class="underline">Cbox ID</a>.
             </span>
-            <span class="text-xs text-gray-500">{{ __('statamic-mcp::cp.promotion_setup') }}</span>
+            <span class="text-xs text-gray-500 dark:text-gray-400">{{ __('statamic-mcp::cp.promotion_setup') }}</span>
         </ui-alert>
 
         <ui-card v-for="item in items" :key="item.id" :data-approval="item.id">
@@ -58,16 +58,26 @@
                     </details>
                 </div>
                 <div class="flex shrink-0 gap-2">
-                    <ui-button :text="__('statamic-mcp::cp.reject')" variant="ghost" :disabled="!!busy" @click="decide(item, 'reject')" />
+                    <ui-button :text="__('statamic-mcp::cp.reject')" variant="ghost" :disabled="!!busy" @click="rejecting = item" />
                     <ui-button :text="__('statamic-mcp::cp.approve')" variant="primary" :disabled="!!busy" @click="decide(item, 'approve')" />
                 </div>
             </div>
         </ui-card>
     </div>
+
+    <ui-confirmation-modal
+        :open="!!rejecting"
+        :title="__('statamic-mcp::cp.reject_confirm_title')"
+        :body-text="__('statamic-mcp::cp.reject_confirm_body', { description: rejecting?.preview.description ?? '' })"
+        :button-text="__('statamic-mcp::cp.reject')"
+        danger
+        @update:open="(open) => { if (!open) rejecting = null; }"
+        @confirm="confirmReject"
+    />
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 
 const props = defineProps({
     approvals: { type: Array, default: () => [] },
@@ -76,10 +86,21 @@ const props = defineProps({
     cbox: { type: Object, default: () => ({ promote: false, relay: false, id: false }) },
 });
 
-const pushState = ref(null);
-if (typeof Notification !== 'undefined' && Notification.permission === 'denied') {
-    pushState.value = 'blocked';
-}
+// Web push needs all three; without them the offer is a button that cannot work.
+const pushSupported = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
+const pushState = ref(pushSupported && Notification.permission === 'denied' ? 'blocked' : 'checking');
+
+onMounted(async () => {
+    if (!props.pushKey || !pushSupported || pushState.value === 'blocked') return;
+    try {
+        // A browser that already subscribed has nothing to enable.
+        const registration = await navigator.serviceWorker.getRegistration(Statamic.$config.get('cpUrl') + '/mcp/approvals/');
+        const subscription = await registration?.pushManager.getSubscription();
+        pushState.value = subscription && Notification.permission === 'granted' ? 'on' : null;
+    } catch {
+        pushState.value = null;
+    }
+});
 
 function urlBase64ToUint8Array(base64) {
     const padded = (base64 + '='.repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
@@ -122,6 +143,14 @@ async function enablePush() {
 
 const items = ref([...props.approvals]);
 const busy = ref(null);
+// Rejecting is permanent and sits next to Approve, so it asks first.
+const rejecting = ref(null);
+
+function confirmReject() {
+    const item = rejecting.value;
+    rejecting.value = null;
+    if (item) decide(item, 'reject');
+}
 const error = ref(null);
 
 function formatTime(timestamp) {

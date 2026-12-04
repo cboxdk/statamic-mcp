@@ -318,13 +318,23 @@ test('approval cancellation sends no decision and network failure remains visibl
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Could not confirm your identity');
     expect(decisions).toBe(0);
-    await page.getByRole('button', { name: 'Reject', exact: true }).click();
+    // Reject is permanent: it asks first, and cancelling sends nothing.
+    const card = page.locator('[data-approval="browser-approval"]');
+    const confirmation = page.getByRole('dialog', { name: 'Reject this call?' });
+    await card.getByRole('button', { name: 'Reject', exact: true }).click();
+    await expect(confirmation).toContainText('Delete the draft page');
+    await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(confirmation).not.toBeVisible();
+    expect(decisions).toBe(0);
+    await card.getByRole('button', { name: 'Reject', exact: true }).click();
+    await confirmation.getByRole('button', { name: 'Reject', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Reload to check its status');
     expect(decisions).toBe(1);
     await expect(page.getByText('Delete the draft page', { exact: true })).toBeVisible();
     await page.unroute('**/mcp/approvals/browser-approval/*');
     await page.route('**/mcp/approvals/browser-approval/*', route => route.fulfill({ status: 409, json: { message: 'This approval is stale.' } }));
-    await page.getByRole('button', { name: 'Reject', exact: true }).click();
+    await card.getByRole('button', { name: 'Reject', exact: true }).click();
+    await confirmation.getByRole('button', { name: 'Reject', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('This approval is stale.');
     await expect(page.getByText('Nothing waiting for you', { exact: true })).toBeVisible();
 });
