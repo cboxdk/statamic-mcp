@@ -277,6 +277,21 @@ it('leaves an HTTP statamic entry alone and says so', function () {
         ->and(File::exists(base_path('.mcp.json.pre-mcp-v4')))->toBeFalse();
 });
 
+it('does not count a client whose HTTP entry it left alone as configured', function () {
+    installWithDetectedClients();
+    $http = '{"mcpServers":{"statamic":{"url":"https://site.example/mcp/statamic"}}}';
+    File::put(base_path('.mcp.json'), $http);
+    File::ensureDirectoryExists(base_path('.cursor'));
+    File::put(base_path('.cursor/mcp.json'), $http);
+
+    $this->artisan('mcp:statamic:install', ['--profile' => 'read_only', '--skip-migrations' => true, '--force' => true])
+        ->expectsOutputToContain('Changed no AI assistant configuration')
+        ->doesntExpectOutputToContain('Wrote MCP client configuration')
+        ->assertExitCode(0);
+
+    expect(File::get(base_path('.cursor/mcp.json')))->toBe($http);
+});
+
 it('reports only what an upgrade actually did', function () {
     File::put(base_path('.claude/settings.json'), '{"permissions":{"allow":["mcp__statamic__statamic-entries"]}}');
     config(['statamic.mcp.web.enabled' => true]);

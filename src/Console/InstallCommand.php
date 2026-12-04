@@ -711,7 +711,8 @@ class InstallCommand extends Command
 
             return false;
         }
-        if ($this->writeClientConfig($projectPath . '/.cursor/mcp.json', $projectPath) === 'failed') {
+        $written = $this->writeClientConfig($projectPath . '/.cursor/mcp.json', $projectPath);
+        if ($written === 'failed') {
             return false;
         }
         $block = $start . "\n" . $this->getCursorRulesContent($projectPath) . "\n" . $end;
@@ -720,7 +721,8 @@ class InstallCommand extends Command
             : $content . ($content === '' ? '' : "\n\n") . $block . "\n";
         File::put($cursorrules, $content);
 
-        return true;
+        // Counted as configured only when its MCP entry was written, as for Claude Code.
+        return $written === 'written';
     }
 
     protected function configureCline(string $projectPath): bool
