@@ -13,6 +13,16 @@ beforeEach(function () {
     $this->clientBase = sys_get_temp_dir() . '/mcp-install-v4-' . bin2hex(random_bytes(4));
     File::ensureDirectoryExists($this->clientBase . '/.claude');
     app()->setBasePath($this->clientBase);
+    // Detection inspects the host (/Applications, PATH, home); a developer's Mac
+    // would otherwise answer differently from CI. Tests opt in to clients explicitly.
+    app(Kernel::class)->registerCommand(new class extends InstallCommand
+    {
+        protected function detectAiAgents(): array
+        {
+            return [];
+        }
+    });
+    Process::preventStrayProcesses();
 });
 
 afterEach(function () {
@@ -107,7 +117,6 @@ function installWithDetectedClients(): void
 
 it('merges project client files idempotently without a second CLI registration or guessed Cline settings', function () {
     installWithDetectedClients();
-    Process::preventStrayProcesses();
     File::put(base_path('.cursorrules'), 'Keep my project rules.');
     File::put(base_path('.mcp.json'), '{"mcpServers":{"other":{"command":"other","env":{}}},"extra":true}');
     $options = ['--profile' => 'read_only', '--skip-migrations' => true, '--force' => true];
