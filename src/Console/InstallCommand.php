@@ -26,6 +26,15 @@ class InstallCommand extends Command
 
     private ?string $httpProfile = null;
 
+    /** What this run actually did, so the summary reports only that. */
+    private bool $configPublished = false;
+
+    private bool $migrationsRan = false;
+
+    private int $clientsConfigured = 0;
+
+    private bool $guidelinesWritten = false;
+
     protected $description = 'Install Statamic MCP Server, or upgrade an existing installation, and configure AI assistants';
 
     public function handle(): int
@@ -128,13 +137,18 @@ class InstallCommand extends Command
                 return false;
             }
         }
-        if ($reports !== [] && $this->confirm('Migrate these project-local client permission rules? Only reads stay auto-approved; a .pre-mcp-v4 backup is saved.', false)) {
-            foreach ($migration->run(true) as $report) {
-                if ($report['error'] !== null) {
-                    $this->error($report['path'] . ': ' . $report['error']);
+        if ($reports !== []) {
+            if ($this->confirm('Migrate these project-local client permission rules? Only reads stay auto-approved; a .pre-mcp-v4 backup is saved.', false)) {
+                foreach ($migration->run(true) as $report) {
+                    if ($report['error'] !== null) {
+                        $this->error($report['path'] . ': ' . $report['error']);
 
-                    return false;
+                        return false;
+                    }
                 }
+                $this->info('✅ Client permission rules migrated; a .pre-mcp-v4 backup was saved next to each file.');
+            } else {
+                $this->line('These client permission rules were NOT changed. Review them with php artisan mcp:migrate-v4, then run it with --apply (which also carries out the token steps it lists).');
             }
         }
         $this->line('Review global client permissions, wildcard rules and servers named other than statamic manually. See UPGRADE.md.');
@@ -297,6 +311,7 @@ class InstallCommand extends Command
             '--force' => $forcePublish,
         ]);
 
+        $this->configPublished = true;
         $this->info('✅ Configuration published successfully.');
         $this->newLine();
     }
@@ -349,6 +364,7 @@ class InstallCommand extends Command
             return false;
         }
 
+        $this->migrationsRan = true;
         $this->info('✅ Migrations completed successfully.');
         $this->newLine();
 
@@ -426,6 +442,7 @@ class InstallCommand extends Command
             }
         }
 
+        $this->clientsConfigured = $configuredCount;
         $this->info("Configured {$configuredCount} of " . count($selectedAgents) . ' selected agents.');
         $this->newLine();
     }
@@ -821,6 +838,7 @@ class InstallCommand extends Command
         $guidelines = $this->getStatamicMcpGuidelines();
         File::put($guidelinesPath, $guidelines);
 
+        $this->guidelinesWritten = true;
         $this->info('✅ MCP guidelines created successfully.');
         $this->newLine();
     }
@@ -830,22 +848,32 @@ class InstallCommand extends Command
         $this->info('🎉 Statamic MCP Server is ready!');
         $this->newLine();
 
-        $this->info('📚 What was configured:');
-        $this->line('  • Published MCP server configuration');
-        if ($this->requiresDatabaseMigrations() && ! $this->option('skip-migrations')) {
-            $this->line('  • Ran database migrations (MCP token storage)');
+        $this->info('📚 What this run did:');
+        $this->line($this->configPublished
+            ? '  • Published MCP server configuration'
+            : '  • Kept your existing MCP server configuration (config/statamic/mcp.php)');
+        if ($this->migrationsRan) {
+            $this->line('  • Ran database migrations (MCP storage)');
+        } elseif ($this->requiresDatabaseMigrations()) {
+            $this->line('  • Skipped database migrations (--skip-migrations); run php artisan migrate --force before using MCP');
         } else {
             $this->line('  • Using file-based storage (no database required)');
         }
-        $this->line('  • Created AI assistant configurations where possible');
-        $this->line('  • Added MCP guidelines for better AI understanding');
+        $this->line($this->clientsConfigured > 0
+            ? "  • Wrote MCP client configuration for {$this->clientsConfigured} AI assistant(s)"
+            : '  • Changed no AI assistant configuration');
+        $this->line($this->guidelinesWritten
+            ? '  • Wrote MCP guidelines (.ai/guidelines/statamic-mcp.md)'
+            : '  • Kept the existing MCP guidelines');
         $this->newLine();
 
         $this->info('🔑 API Token Setup:');
         $this->line('  1. Visit the MCP dashboard in your Statamic CP (Tools → MCP)');
         $this->line('  2. Create a new API token with the scopes your agent needs');
         $this->line('  3. Copy the token — it will only be shown once');
-        $this->line('  4. For web MCP: Set STATAMIC_MCP_WEB_ENABLED=true and STATAMIC_MCP_HTTP_PROFILE=read_only in .env');
+        $this->line($this->httpProfile !== null
+            ? "  4. Web MCP uses the {$this->httpProfile} profile (STATAMIC_MCP_HTTP_PROFILE)"
+            : '  4. For web MCP: set STATAMIC_MCP_WEB_ENABLED=true and STATAMIC_MCP_HTTP_PROFILE (read_only, editor or operator) in .env');
         $this->newLine();
 
         $this->info('🚀 Next Steps:');

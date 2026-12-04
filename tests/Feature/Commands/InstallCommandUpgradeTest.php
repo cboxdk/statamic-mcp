@@ -276,3 +276,20 @@ it('leaves an HTTP statamic entry alone and says so', function () {
     expect(File::get(base_path('.mcp.json')))->toBe($before)
         ->and(File::exists(base_path('.mcp.json.pre-mcp-v4')))->toBeFalse();
 });
+
+it('reports only what an upgrade actually did', function () {
+    File::put(base_path('.claude/settings.json'), '{"permissions":{"allow":["mcp__statamic__statamic-entries"]}}');
+    config(['statamic.mcp.web.enabled' => true]);
+
+    $this->artisan('mcp:statamic:install', ['--upgrade' => true, '--profile' => 'read_only', '--http-profile' => 'editor', '--skip-migrations' => true])
+        ->expectsConfirmation('Migrate these project-local client permission rules? Only reads stay auto-approved; a .pre-mcp-v4 backup is saved.', 'no')
+        ->expectsOutputToContain('These client permission rules were NOT changed')
+        ->expectsOutputToContain('Kept your existing MCP server configuration')
+        ->expectsOutputToContain('Changed no AI assistant configuration')
+        ->expectsOutputToContain('Web MCP uses the editor profile')
+        ->doesntExpectOutputToContain('Published MCP server configuration')
+        ->doesntExpectOutputToContain('STATAMIC_MCP_HTTP_PROFILE=read_only')
+        ->assertExitCode(0);
+
+    expect(File::exists(base_path('.claude/settings.json.pre-mcp-v4')))->toBeFalse();
+});
