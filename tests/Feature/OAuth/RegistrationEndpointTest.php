@@ -127,6 +127,28 @@ class RegistrationEndpointTest extends TestCase
         $this->assertSame('Local Client', $response->json('client_name'));
     }
 
+    public function test_token_and_revoke_calls_do_not_use_up_the_registration_budget(): void
+    {
+        // A plain throttle:N,M keys on domain and IP only, so register, token
+        // and revoke shared one bucket and register's 3 per hour went on the
+        // token exchange and refresh that follow every registration.
+        for ($i = 0; $i < 4; $i++) {
+            $this->post('/mcp/oauth/token', ['grant_type' => 'refresh_token'])->assertStatus(400);
+            $this->post('/mcp/oauth/revoke', ['token' => 'unknown'])->assertSuccessful();
+        }
+
+        for ($i = 1; $i <= 3; $i++) {
+            $this->postJson('/mcp/oauth/register', [
+                'client_name' => "Client {$i}",
+                'redirect_uris' => ["https://example.com/cb{$i}"],
+            ])->assertCreated();
+        }
+        $this->postJson('/mcp/oauth/register', [
+            'client_name' => 'Client 4',
+            'redirect_uris' => ['https://example.com/cb4'],
+        ])->assertTooManyRequests();
+    }
+
     public function test_registration_enforces_per_ip_limit(): void
     {
         config(['statamic.mcp.oauth.max_clients_per_ip' => 2]);
