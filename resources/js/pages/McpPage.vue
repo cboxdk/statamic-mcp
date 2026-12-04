@@ -7,7 +7,7 @@
             <ui-badge :text="__('statamic-mcp::cp.endpoint_disabled')" color="default" />
         </template>
         <template #actions>
-            <ui-button :href="approvalsUrl" :text="__('statamic-mcp::cp.approvals_count', { count: `${pendingApprovals}${pendingApprovals >= 50 ? '+' : ''}` })" />
+            <ui-button :href="approvalsUrl" :text="__('statamic-mcp::cp.approvals_count', { count: pendingApprovals })" />
         </template>
     </ui-header>
 
