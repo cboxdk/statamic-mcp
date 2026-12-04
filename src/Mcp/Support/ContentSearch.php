@@ -13,13 +13,15 @@ use Cboxdk\StatamicMcp\Mcp\Tools\Routers\EntriesRouter;
 use Cboxdk\StatamicMcp\Mcp\Tools\Routers\TermsRouter;
 use Cboxdk\StatamicMcp\Support\McpContext;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Statamic\Contracts\Assets\Asset;
 use Statamic\Contracts\Entries\Entry;
-use Statamic\Contracts\Search\Result;
+use Statamic\Contracts\Search\Searchable;
 use Statamic\Contracts\Taxonomies\Term;
 use Statamic\Facades\Search;
 use Statamic\Facades\Site;
 use Statamic\Search\Index;
+use Statamic\Search\Searchables\Providers;
 
 /** Search hits are candidates, never authorization or a source of stored values. */
 final class ContentSearch
@@ -37,10 +39,21 @@ final class ContentSearch
         return array_values($indexes);
     }
 
-    /** @return list<array<string, mixed>> */
-    public function search(string $handle, ?string $site, string $query): array
+    /**
+     * The readable hits, in reference order, stopping once `$stopAfter` are found.
+     *
+     * Comb scores every indexed record in memory either way; what this bounds
+     * is the expensive part after it: loading each hit's record and running
+     * the full read authorization on it. A page needs offset + limit readable
+     * hits plus one to know another page exists, so the caller passes that and
+     * nothing past it is loaded or authorized. Fewer than `$stopAfter` items
+     * means the list is complete.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function search(string $handle, ?string $site, string $query, ?int $stopAfter = null): array
     {
-        $items = [];
+        $references = [];
         foreach ($this->indexes($handle, $site) as $index) {
             // Hosted drivers may return only one provider page without a total
             // or continuation. Never present that subset as the complete search.
@@ -51,21 +64,31 @@ final class ContentSearch
             if (! $index->exists()) {
                 throw new ToolFailure(ErrorCode::NotFound, 'Search index is not built. A system administrator can run reindex.', 'handle');
             }
-            foreach ($index->search($query)->get() as $hit) {
-                if (! $hit instanceof Result) {
-                    continue;
+            // The raw hits only (what search()->get() hydrates from), so no
+            // record is loaded before it is known to be needed.
+            foreach ($index->lookup($query) as $hit) {
+                if (is_array($hit) && is_string($hit['reference'] ?? null)) {
+                    $references[$hit['reference']] = true;
                 }
-                $record = $hit->getSearchable();
+            }
+        }
+        // Stable paging, without exposing global scores, snippets or raw index data.
+        ksort($references);
+
+        $items = [];
+        $routers = [];
+        foreach (array_chunk(array_keys($references), 100) as $chunk) {
+            foreach ($this->records($chunk) as $record) {
                 if ($record instanceof Entry) {
-                    $router = new EntriesRouter;
+                    $router = $routers['entry'] ??= new EntriesRouter;
                     $args = ['collection' => $record->collectionHandle(), 'id' => $record->id(), 'site' => $record->locale()];
                     $type = 'entry';
                 } elseif ($record instanceof Term) {
-                    $router = new TermsRouter;
+                    $router = $routers['term'] ??= new TermsRouter;
                     $args = ['taxonomy' => $record->taxonomyHandle(), 'id' => $record->id(), 'site' => $record->locale()];
                     $type = 'term';
                 } elseif ($record instanceof Asset) {
-                    $router = new AssetsRouter;
+                    $router = $routers['asset'] ??= new AssetsRouter;
                     $args = ['resource_type' => 'asset', 'container' => $record->containerHandle(), 'path' => $record->path()];
                     $type = 'asset';
                 } else {
@@ -87,13 +110,41 @@ final class ContentSearch
                     || (isset($args['site']) && Gate::denies('view', Site::get($args['site']))))) {
                     continue;
                 }
-                $items[$hit->getReference()] = ['resource_type' => $type, ...$args,
-                    'title' => $hit->getCpTitle()];
+                $items[] = ['resource_type' => $type, ...$args, 'title' => $record->toSearchResult()->getCpTitle()];
+                if ($stopAfter !== null && count($items) >= $stopAfter) {
+                    return $items;
+                }
             }
         }
-        // Stable paging, without exposing global scores, snippets or raw index data.
-        ksort($items);
 
-        return array_values($items);
+        return $items;
+    }
+
+    /**
+     * Load the records behind a run of search references, in the same order.
+     *
+     * @param  list<string>  $references
+     *
+     * @return list<Searchable>
+     */
+    private function records(array $references): array
+    {
+        $found = [];
+        foreach (collect($references)->groupBy(fn (string $reference): string => Str::before($reference, '::')) as $prefix => $group) {
+            try {
+                $provider = app(Providers::class)->getByPrefix((string) $prefix);
+                $records = $provider->find($group->map(fn (string $reference): string => Str::after($reference, $prefix . '::'))->values()->all());
+            } catch (\Throwable) {
+                // A provider no longer registered: its hits have no readable record.
+                continue;
+            }
+            foreach ($records as $record) {
+                if ($record instanceof Searchable) {
+                    $found[$record->getSearchReference()] = $record;
+                }
+            }
+        }
+
+        return array_values(array_filter(array_map(fn (string $reference): ?Searchable => $found[$reference] ?? null, $references)));
     }
 }

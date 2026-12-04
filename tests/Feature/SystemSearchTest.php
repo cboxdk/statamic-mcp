@@ -6,7 +6,9 @@ namespace Cboxdk\StatamicMcp\Tests\Feature;
 
 use Cboxdk\StatamicMcp\Auth\TokenService;
 use Cboxdk\StatamicMcp\Tests\TestCase;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Statamic\Contracts\Entries\Entry as EntryContract;
 use Statamic\Facades\AssetContainer;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
@@ -81,6 +83,34 @@ class SystemSearchTest extends TestCase
         $user = User::findByEmail('search@example.test');
         $this->token = app(TokenService::class)->createToken($user->id(), 'System only', ['system:read'])['token'];
         $this->search()->assertJsonPath('result.structuredContent.data.items', []);
+    }
+
+    public function test_search_authorizes_only_up_to_the_page_and_pages_through_every_hit(): void
+    {
+        $user = User::make()->email('search-super@example.test')->makeSuper();
+        $user->save();
+        $this->token = app(TokenService::class)->createToken($user->id(), 'Super search', ['system:read', 'entries:read'])['token'];
+        $viewed = 0;
+        Gate::after(function ($user, string $ability, $result, array $arguments) use (&$viewed): void {
+            if ($ability === 'view' && ($arguments[0] ?? null) instanceof EntryContract) {
+                $viewed++;
+            }
+        });
+
+        // Four readable hits, one per page: the first page loads and authorizes
+        // the hit it returns and one more to know a next page exists, not all four.
+        $arguments = ['action' => 'search', 'handle' => 'mcp', 'query' => 'Findable', 'limit' => 1];
+        $page = $this->callTool('statamic-system-read', $arguments)->assertJsonPath('result.structuredContent.success', true);
+        $this->assertSame(2, $viewed);
+        $this->assertSame(2, $page->json('result.structuredContent.data.total'));
+        $ids = [$page->json('result.structuredContent.data.items.0.id')];
+        while (($cursor = $page->json('result.structuredContent.data.next_cursor')) !== null) {
+            $page = $this->callTool('statamic-system-read', [...$arguments, 'cursor' => $cursor]);
+            $ids[] = $page->json('result.structuredContent.data.items.0.id');
+        }
+        $this->assertCount(4, array_unique(array_filter($ids)));
+        // The last page has no successor, so its total is exact.
+        $this->assertSame(4, $page->json('result.structuredContent.data.total'));
     }
 
     public function test_mcp_writes_update_native_search_and_reindex_requires_approval(): void

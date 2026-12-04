@@ -49,7 +49,7 @@ class SystemRouter extends BaseRouter
             RouterAction::admin('cache_warm', 'Warm stache, queue static pages, or both (all). Defaults to stache. Static warming requires an asynchronous queue.', optional: ['cache_type']),
             RouterAction::admin('invalidate_urls', 'Invalidate specific static-cache URLs within configured sites.', needs: ['urls']),
             RouterAction::read('config_get', 'Read an MCP configuration value', needs: ['config_key']),
-            RouterAction::read('search', 'Search a configured index for readable entries, terms and assets. Domains with protected fields are omitted to prevent search-value leaks.', needs: ['handle', 'query'], optional: ['site', 'limit', 'cursor']),
+            RouterAction::read('search', 'Search a configured index for readable entries, terms and assets. Domains with protected fields are omitted to prevent search-value leaks. total is exact when next_cursor is null; otherwise it is a lower bound.', needs: ['handle', 'query'], optional: ['site', 'limit', 'cursor']),
             RouterAction::admin('reindex', 'Rebuild a configured search index; native queues may finish later. Requires approval by default.', needs: ['handle'], optional: ['site']),
         ];
     }
@@ -110,10 +110,13 @@ class SystemRouter extends BaseRouter
      */
     private function search(array $arguments): array
     {
+        ['limit' => $limit, 'offset' => $offset] = $this->getPaginationArgs($arguments);
+        // One readable hit past the page is enough to know there is another,
+        // so `total` is exact when next_cursor is null and otherwise counts
+        // the readable results found so far (a lower bound).
         $items = app(ContentSearch::class)->search($this->getStringArgument($arguments, 'handle'),
             isset($arguments['site']) ? $this->getStringArgument($arguments, 'site') : null,
-            $this->getStringArgument($arguments, 'query'));
-        ['limit' => $limit, 'offset' => $offset] = $this->getPaginationArgs($arguments);
+            $this->getStringArgument($arguments, 'query'), stopAfter: $offset + $limit + 1);
 
         return $this->buildPage(array_slice($items, $offset, $limit), count($items), $offset, $arguments);
     }
