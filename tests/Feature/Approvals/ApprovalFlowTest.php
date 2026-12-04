@@ -13,6 +13,7 @@ use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Facades\Fieldset;
 use Statamic\Facades\Role;
+use Statamic\Facades\Site;
 use Statamic\Facades\User;
 
 /*
@@ -175,6 +176,32 @@ it('binds fieldset approval and optimistic writes to the on-disk version', funct
     expect($read['data']['fieldset']['title'])->toBe('Changed externally');
     $saved = $router->execute($call + ['expected_version' => $read['data']['fieldset']['version']]);
     expect($saved['success'])->toBeTrue(json_encode($saved));
+});
+
+it('binds an approval to the localization it publishes', function () {
+    $this->apOwner->makeSuper()->save();
+    config(['statamic.system.multisite' => true, 'statamic.revisions.enabled' => true]);
+    Site::setSites([
+        'nl' => ['name' => 'Nederlands', 'locale' => 'nl_NL', 'url' => '/'],
+        'en' => ['name' => 'English', 'locale' => 'en_US', 'url' => '/en/'],
+    ]);
+    Collection::make('ap_sites')->sites(['nl', 'en'])->revisionsEnabled(true)->save();
+    $origin = Entry::make()->id('ap-nl')->collection('ap_sites')->locale('nl')->slug('thuis')->data(['title' => 'Thuis'])->published(true);
+    $origin->save();
+    $origin->makeLocalization('en')->id('ap-en')->slug('home')->data(['title' => 'Home'])->published(true)->save();
+    (clone Entry::find('ap-en'))->set('title', 'Approved draft')->makeWorkingCopy()->save();
+
+    $call = ['action' => 'publish_working_copy', 'collection' => 'ap_sites', 'id' => 'ap-nl', 'site' => 'en'];
+    $asked = (new EntriesRouter)->execute($call);
+    expect($asked['data']['code'])->toBe('APPROVAL_REQUIRED');
+    apDecide($asked['data']['approval_id'], 'approve')->assertOk();
+
+    // The working copy the person approved changes before the call runs.
+    (clone Entry::find('ap-en'))->set('title', 'Swapped draft')->makeWorkingCopy()->save();
+
+    $refused = (new EntriesRouter)->execute($call + ['approval_id' => $asked['data']['approval_id']]);
+    expect($refused['data']['code'] ?? null)->toBe('APPROVAL_STALE', json_encode($refused))
+        ->and(Entry::find('ap-en')->get('title'))->toBe('Home');
 });
 
 it('never stands in for authorization: a permission lost after approval still refuses', function () {

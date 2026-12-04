@@ -21,6 +21,20 @@ use Statamic\Revisions\Revision;
 trait HandlesRevisions
 {
     /**
+     * The entry an id-addressed action acts on (see EntriesRouter).
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    abstract private function resolveTargetEntry(array $arguments): ?EntryContract;
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     *
+     * @return array<string, mixed>
+     */
+    abstract private function missingTargetEntry(array $arguments): array;
+
+    /**
      * The user a write is attributed to: the token's authenticated user over
      * the web, nobody on the local stdio server.
      *
@@ -170,10 +184,9 @@ trait HandlesRevisions
      */
     private function listRevisionsAction(array $arguments): array
     {
-        $id = is_string($arguments['id'] ?? null) ? $arguments['id'] : '';
-        $entry = $this->resolveRevisionEntry($arguments);
+        $entry = $this->resolveTargetEntry($arguments);
         if ($entry === null) {
-            return $this->missingResource('Entry', $id, 'id')->toArray();
+            return $this->missingTargetEntry($arguments);
         }
         if ($policyError = $this->authorizeResolvedEntry(__FUNCTION__, $entry)) {
             return $policyError;
@@ -206,11 +219,10 @@ trait HandlesRevisions
      */
     private function getRevisionAction(array $arguments): array
     {
-        $id = is_string($arguments['id'] ?? null) ? $arguments['id'] : '';
         $revisionId = is_string($arguments['revision_id'] ?? null) ? $arguments['revision_id'] : '';
-        $entry = $this->resolveRevisionEntry($arguments);
+        $entry = $this->resolveTargetEntry($arguments);
         if ($entry === null) {
-            return $this->missingResource('Entry', $id, 'id')->toArray();
+            return $this->missingTargetEntry($arguments);
         }
         if ($policyError = $this->authorizeResolvedEntry(__FUNCTION__, $entry)) {
             return $policyError;
@@ -257,11 +269,10 @@ trait HandlesRevisions
      */
     private function restoreRevisionAction(array $arguments): array
     {
-        $id = is_string($arguments['id'] ?? null) ? $arguments['id'] : '';
         $revisionId = is_string($arguments['revision_id'] ?? null) ? $arguments['revision_id'] : '';
-        $entry = $this->resolveRevisionEntry($arguments);
+        $entry = $this->resolveTargetEntry($arguments);
         if ($entry === null) {
-            return $this->missingResource('Entry', $id, 'id')->toArray();
+            return $this->missingTargetEntry($arguments);
         }
         if ($policyError = $this->authorizeResolvedEntry(__FUNCTION__, $entry)) {
             return $policyError;
@@ -287,7 +298,7 @@ trait HandlesRevisions
         // Clear relevant caches
         $this->clearCachesAfterWrite(['stache', 'static']);
         // Re-fetch entry for fresh state (in-memory object is stale after restore)
-        $refreshed = $this->resolveRevisionEntry($arguments);
+        $refreshed = $this->resolveTargetEntry($arguments);
 
         return [
             'entry' => ['id' => $entry->id()],
@@ -312,10 +323,9 @@ trait HandlesRevisions
      */
     private function publishWorkingCopyAction(array $arguments): array
     {
-        $id = is_string($arguments['id'] ?? null) ? $arguments['id'] : '';
-        $entry = $this->resolveRevisionEntry($arguments);
+        $entry = $this->resolveTargetEntry($arguments);
         if ($entry === null) {
-            return $this->missingResource('Entry', $id, 'id')->toArray();
+            return $this->missingTargetEntry($arguments);
         }
         if ($policyError = $this->authorizeResolvedEntry(__FUNCTION__, $entry)) {
             return $policyError;
@@ -332,7 +342,7 @@ trait HandlesRevisions
         // Clear relevant caches
         $this->clearCachesAfterWrite(['stache', 'static']);
         // Re-fetch entry for fresh state with site context
-        $refreshed = $this->resolveRevisionEntry($arguments);
+        $refreshed = $this->resolveTargetEntry($arguments);
         if ($refreshed === null) {
             return $this->createErrorResponse('Failed to re-fetch entry after publishing', code: ErrorCode::OutcomeUnknown)->toArray();
         }
@@ -349,35 +359,6 @@ trait HandlesRevisions
             'published' => true,
             'revision_status' => $this->getRevisionStatusMeta($refreshed),
         ];
-    }
-
-    /**
-     * @param  array<string, mixed>  $arguments
-     */
-    private function resolveRevisionEntry(array $arguments): ?EntryContract
-    {
-        $id = is_string($arguments['id'] ?? null) ? $arguments['id'] : '';
-        $entry = \Statamic\Facades\Entry::find($id);
-
-        if ($entry === null) {
-            return null;
-        }
-
-        // Revision actions authorize `view|publish {collection} entries`, so an
-        // entry from another collection must read as "not found" — the same
-        // binding the id-addressed actions apply (see resolveEntryInCollection).
-        $collection = is_string($arguments['collection'] ?? null) ? $arguments['collection'] : '';
-        if ($entry->collectionHandle() !== $collection) {
-            return null;
-        }
-
-        $site = $this->resolveSiteHandle($arguments);
-
-        if ($entry->site()->handle() === $site) {
-            return $entry;
-        }
-
-        return $entry->in($site);
     }
 
     /**

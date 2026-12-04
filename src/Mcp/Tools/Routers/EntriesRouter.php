@@ -294,7 +294,7 @@ class EntriesRouter extends BaseRouter
 
     protected function currentResourceVersion(array $arguments): ?string
     {
-        $entry = is_string($arguments['id'] ?? null) ? $this->resolveEntryInCollection($arguments['id'], $arguments) : null;
+        $entry = $this->resolveTargetEntry($arguments);
 
         return $entry === null ? null : $this->entryVersion($entry);
     }
@@ -452,16 +452,11 @@ class EntriesRouter extends BaseRouter
             $arguments['expected_version'],
             'entry',
             $id,
-            function () use ($arguments, $id): string|array {
-                $entry = $this->resolveEntryInCollection($id, $arguments);
-                $site = $this->resolveSiteHandle($arguments);
-                if ($entry !== null && isset($arguments['site']) && $entry->site()->handle() !== $site) {
-                    $localized = $entry->in($site);
-                    $entry = $localized instanceof EntryContract ? $localized : null;
-                }
+            function () use ($arguments): string|array {
+                $entry = $this->resolveTargetEntry($arguments);
 
                 return $entry === null
-                    ? $this->missingResource('Entry', $id, 'id')->toArray()
+                    ? $this->missingTargetEntry($arguments)
                     : $this->entryVersion($entry);
             },
             fn (): array => $this->withVersion($action, $write()),
@@ -1131,8 +1126,6 @@ class EntriesRouter extends BaseRouter
      */
     private function updateEntry(array $arguments): array
     {
-        $id = is_string($arguments['id']) ? $arguments['id'] : '';
-        $site = $this->resolveSiteHandle($arguments);
         $data = is_array($arguments['data'] ?? null) ? $arguments['data'] : [];
         // Ignoring it reported success for a rename that never happened.
         if (array_key_exists('slug', $arguments)) {
@@ -1141,19 +1134,11 @@ class EntriesRouter extends BaseRouter
         $parentRequested = array_key_exists('parent', $data);
         $requestedParent = $data['parent'] ?? null;
         unset($data['parent']);
-        $entry = $this->resolveEntryInCollection($id, $arguments);
+        $entry = $this->resolveTargetEntry($arguments);
         if ($entry === null) {
-            return $this->missingResource('Entry', $id, 'id')->toArray();
+            return $this->missingTargetEntry($arguments);
         }
-        // Get entry for specific site
-        if ($entry->site()->handle() !== $site) {
-            $localizedEntry = $entry->in($site);
-            if ($localizedEntry instanceof EntryContract) {
-                $entry = $localizedEntry;
-            } else {
-                return $this->createErrorResponse("Entry not available in site: {$site}", code: ErrorCode::NotFound, field: 'site')->toArray();
-            }
-        }
+        $site = $entry->site()->handle();
         if ($policyError = $this->authorizeResolvedEntry(__FUNCTION__, $entry)) {
             return $policyError;
         }
@@ -1383,10 +1368,9 @@ class EntriesRouter extends BaseRouter
      */
     private function deleteEntry(array $arguments): array
     {
-        $id = is_string($arguments['id']) ? $arguments['id'] : '';
-        $entry = $this->resolveEntryInCollection($id, $arguments);
+        $entry = $this->resolveTargetEntry($arguments);
         if ($entry === null) {
-            return $this->missingResource('Entry', $id, 'id')->toArray();
+            return $this->missingTargetEntry($arguments);
         }
         if ($policyError = $this->authorizeResolvedEntry(__FUNCTION__, $entry)) {
             return $policyError;
@@ -1413,10 +1397,9 @@ class EntriesRouter extends BaseRouter
      */
     private function publishEntry(array $arguments): array
     {
-        $id = is_string($arguments['id']) ? $arguments['id'] : '';
-        $entry = $this->resolveEntryInCollection($id, $arguments);
+        $entry = $this->resolveTargetEntry($arguments);
         if ($entry === null) {
-            return $this->missingResource('Entry', $id, 'id')->toArray();
+            return $this->missingTargetEntry($arguments);
         }
         if ($policyError = $this->authorizeResolvedEntry(__FUNCTION__, $entry)) {
             return $policyError;
@@ -1458,10 +1441,9 @@ class EntriesRouter extends BaseRouter
      */
     private function unpublishEntry(array $arguments): array
     {
-        $id = is_string($arguments['id']) ? $arguments['id'] : '';
-        $entry = $this->resolveEntryInCollection($id, $arguments);
+        $entry = $this->resolveTargetEntry($arguments);
         if ($entry === null) {
-            return $this->missingResource('Entry', $id, 'id')->toArray();
+            return $this->missingTargetEntry($arguments);
         }
         if ($policyError = $this->authorizeResolvedEntry(__FUNCTION__, $entry)) {
             return $policyError;
@@ -1569,6 +1551,47 @@ class EntriesRouter extends BaseRouter
         }
 
         return null;
+    }
+
+    /**
+     * The entry an id-addressed action acts on: its localization in `site`
+     * when the caller names a site (null when it has none there), otherwise
+     * exactly the entry the id names, never another site's copy. The version
+     * check, the approval's expected version and every write resolve their
+     * target here, so the record whose version was checked is the record
+     * written.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    private function resolveTargetEntry(array $arguments): ?EntryContract
+    {
+        $id = is_string($arguments['id'] ?? null) ? $arguments['id'] : '';
+        $entry = $this->resolveEntryInCollection($id, $arguments);
+        $site = $arguments['site'] ?? null;
+        if ($entry === null || ! is_string($site) || $site === '' || $entry->site()->handle() === $site) {
+            return $entry;
+        }
+        $localized = $entry->in($site);
+
+        return $localized instanceof EntryContract ? $localized : null;
+    }
+
+    /**
+     * Why resolveTargetEntry() found nothing: no such entry, or none in the site.
+     *
+     * @param  array<string, mixed>  $arguments
+     *
+     * @return array<string, mixed>
+     */
+    private function missingTargetEntry(array $arguments): array
+    {
+        $id = is_string($arguments['id'] ?? null) ? $arguments['id'] : '';
+        if ($this->resolveEntryInCollection($id, $arguments) === null) {
+            return $this->missingResource('Entry', $id, 'id')->toArray();
+        }
+        $site = is_string($arguments['site'] ?? null) ? $arguments['site'] : '';
+
+        return $this->createErrorResponse("Entry not available in site: {$site}", code: ErrorCode::NotFound, field: 'site')->toArray();
     }
 
     /**
