@@ -2,13 +2,13 @@
             <div class="mt-4 space-y-6">
                 <div class="flex flex-wrap items-end gap-3">
                     <ui-field :label="__('statamic-mcp::cp.tool')" class="w-full sm:max-w-64">
-                        <ui-combobox v-model="auditFilter.tool" :options="toolOptions" />
+                        <ui-combobox v-model="auditFilter.tool" :options="toolOptions" :placeholder="__('statamic-mcp::cp.all_tools')" clearable />
                     </ui-field>
                     <ui-field :label="__('statamic-mcp::cp.status')" class="w-full sm:max-w-48">
-                        <ui-select v-model="auditFilter.status" :options="statusOptions" />
+                        <ui-select v-model="auditFilter.status" :options="statusOptions" :placeholder="__('statamic-mcp::cp.all_statuses')" clearable />
                     </ui-field>
                     <ui-field v-if="admin" :label="__('statamic-mcp::cp.user')" class="w-full sm:max-w-48">
-                        <ui-combobox v-model="auditFilter.user" :options="userOptions" />
+                        <ui-combobox v-model="auditFilter.user" :options="userOptions" :placeholder="__('statamic-mcp::cp.all_users')" clearable />
                     </ui-field>
                     <ui-button :text="__('statamic-mcp::cp.refresh')" icon="sync" :disabled="auditLoading" @click="loadAudit(auditMeta.current_page)" />
                 </div>
@@ -27,7 +27,7 @@
                 <ui-card v-else-if="!auditEntries.length">
                     <ui-heading :text="hasAuditFilters ? __('statamic-mcp::cp.no_matching_activity') : __('statamic-mcp::cp.no_activity')" />
                     <ui-description>{{ hasAuditFilters ? __('statamic-mcp::cp.filter_help') : __('statamic-mcp::cp.no_activity_help') }}</ui-description>
-                    <ui-button v-if="hasAuditFilters" :text="__('statamic-mcp::cp.clear_filters')" size="sm" @click="auditFilter = { tool: '', status: '', user: '' }" />
+                    <ui-button v-if="hasAuditFilters" :text="__('statamic-mcp::cp.clear_filters')" size="sm" @click="auditFilter = { tool: null, status: null, user: null }" />
                 </ui-card>
                 <template v-else>
                     <ui-card>
@@ -115,15 +115,16 @@ const props = defineProps({
 const auditEntries = ref([]);
 const auditLoading = ref(false);
 const auditError = ref(null);
-const auditFilter = ref({ tool: '', status: '', user: '' });
+const auditFilter = ref({ tool: null, status: null, user: null });
 const auditMeta = ref({ current_page: 1, last_page: 1, total: 0 });
 const selectedAuditEntry = ref(null);
 const showAuditDetail = ref(false);
 let auditRequest;
 
-const toolOptions = computed(() => [{ value: '', label: __('statamic-mcp::cp.all_tools') }, ...props.availableTools.map(tool => ({ value: tool, label: tool }))]);
-const userOptions = computed(() => [{ value: '', label: __('statamic-mcp::cp.all_users') }, { value: 'cli', label: 'CLI' }, ...props.availableUsers.map(user => ({ value: 'user:' + user.id, label: user.name || user.email }))]);
-const statusOptions = computed(() => [{ value: '', label: __('statamic-mcp::cp.all_statuses') }, ...props.statuses.map(({ value, label }) => ({ value, label }))]);
+// No empty-value 'All' option: the combobox refuses one. Clearing a filter shows the placeholder.
+const toolOptions = computed(() => props.availableTools.map(tool => ({ value: tool, label: tool })));
+const userOptions = computed(() => [{ value: 'cli', label: 'CLI' }, ...props.availableUsers.map(user => ({ value: 'user:' + user.id, label: user.name || user.email }))]);
+const statusOptions = computed(() => props.statuses.map(({ value, label }) => ({ value, label })));
 const statusesByValue = computed(() => Object.fromEntries(props.statuses.map(status => [status.value, status])));
 const hasAuditFilters = computed(() => Object.values(auditFilter.value).some(Boolean));
 const auditDetails = computed(() => {
