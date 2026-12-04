@@ -20,6 +20,7 @@ use Cboxdk\StatamicMcp\Http\Middleware\EnsureSecureTransport;
 use Cboxdk\StatamicMcp\Http\Middleware\HandleMcpCors;
 use Cboxdk\StatamicMcp\Http\Middleware\RequireMcpPermission;
 use Cboxdk\StatamicMcp\Http\Middleware\SetOAuthWwwAuthenticate;
+use Cboxdk\StatamicMcp\Http\Middleware\ThrottleMcpCalls;
 use Cboxdk\StatamicMcp\Http\Middleware\ValidateMcpOrigin;
 use Cboxdk\StatamicMcp\Mcp\Servers\StatamicMcpServer;
 use Cboxdk\StatamicMcp\Mcp\Support\StacheRepair;
@@ -549,7 +550,8 @@ class ServiceProvider extends AddonServiceProvider
                 ->middleware([
                     EnsureSecureTransport::class,
                     AuthenticateForMcp::class,
-                    'throttle:mcp',
+                    // throttle:mcp, counting each call of an execute_tools batch.
+                    ThrottleMcpCalls::class . ':mcp',
                     RequireMcpPermission::class,
                 ]);
         });

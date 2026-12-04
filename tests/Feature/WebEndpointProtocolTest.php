@@ -155,6 +155,22 @@ class WebEndpointProtocolTest extends TestCase
         $this->assertStringContainsString('scope="blueprints:read entries:read"', $challenges[0]);
     }
 
+    public function test_the_rate_limit_counts_each_call_of_an_execute_tools_batch(): void
+    {
+        // The limiter counted requests, so one execute_tools request ran up to
+        // 25 calls for the price of one.
+        config(['statamic.mcp.catalog.searchable' => true, 'statamic.mcp.rate_limit.max_attempts' => 10]);
+        Collection::make('limited_pages')->save();
+        $call = ['name' => 'statamic-structures-read', 'arguments' => ['action' => 'get', 'resource_type' => 'collection', 'handle' => 'limited_pages']];
+        $batch = fn (int $size) => $this->rpc('tools/call', ['name' => 'execute_tools', 'arguments' => ['calls' => array_fill(0, $size, $call)]]);
+
+        $batch(6)->assertOk()->assertHeader('X-RateLimit-Remaining', '4');
+        // Six more would overrun the minute: refused whole, nothing run.
+        $batch(6)->assertTooManyRequests();
+        $batch(4)->assertOk()->assertHeader('X-RateLimit-Remaining', '0');
+        $this->rpc('tools/list')->assertTooManyRequests();
+    }
+
     public function test_a_batch_step_up_presents_the_routers_once_not_once_per_call(): void
     {
         config(['statamic.mcp.catalog.searchable' => true]);

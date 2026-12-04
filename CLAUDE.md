@@ -76,6 +76,7 @@ list, meaning "any one of these" (used by the blueprint read actions).
 - `EnsureSecureTransport` — Rejects plain HTTP in production (when `require_https` enabled)
 - `AuthenticateForMcp` — Bearer token authentication (Basic Auth removed in v4)
 - `RequireMcpPermission` — Validates token scopes and expiry
+- `ThrottleMcpCalls` — the `mcp` rate limit, counted per tool call: an `execute_tools` batch costs its call count (Laravel renames duplicate limit keys, so repeating a `Limit` does not weight a request)
 
 ### Approvals (V05)
 Gated actions over HTTP wait for a person's approval in the Control Panel. The v3
