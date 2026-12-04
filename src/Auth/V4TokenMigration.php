@@ -162,7 +162,10 @@ final class V4TokenMigration
                 return $this->step($token, 'revoke', $before, null, "{$replaced} was replaced by an :admin scope and the token holds nothing else");
             }
 
-            return $this->step($token, 'narrow', $before, $live, "{$replaced} was replaced by an :admin scope and grants nothing; the other scopes keep working");
+            $removed = implode(', ', [...$changes['replaced'], ...$changes['inert'] ?? []]);
+            $inert = isset($changes['inert']) ? ', and ' . implode(', ', $changes['inert']) . ' never granted anything' : '';
+
+            return $this->step($token, 'narrow', $before, $live, "drops {$removed}: {$replaced} was replaced by an :admin scope and grants nothing{$inert}; the other scopes keep working");
         }
 
         if (isset($changes['inert'])) {

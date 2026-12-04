@@ -104,6 +104,19 @@ describe('project-local client permissions', function () {
         ['.cursor/cli.json', 'Mcp(statamic:statamic-blueprints)', 'Mcp(statamic:statamic-blueprints-read)', 'Mcp(statamic:statamic-blueprints-admin)', 'Mcp(statamic:statamic-system-schema)'],
     ]);
 
+    it('keeps the mode of a team-shared settings file it rewrites', function () {
+        $path = base_path('.claude/settings.json');
+        File::put($path, '{"permissions":{"allow":["mcp__statamic__statamic-entries"]}}');
+        chmod($path, 0644);
+
+        [$code] = migrateV4(['--apply' => true]);
+
+        clearstatcache();
+        expect($code)->toBe(0)
+            ->and(fileperms($path) & 0777)->toBe(0644)
+            ->and(fileperms($path . '.pre-mcp-v4') & 0777)->toBe(0600);
+    });
+
     it('leaves wildcard rules, renamed servers and current tools for manual review', function () {
         $settings = '{"permissions":{"allow":["mcp__statamic__*","mcp__other__statamic-entries","mcp__statamic__statamic-entries-write"]}}';
         File::put(base_path('.claude/settings.json'), $settings);
@@ -203,6 +216,15 @@ it('revokes or narrows v3 tokens without ever adding a scope, and a second run f
     [, $again] = migrateV4(['--apply' => true]);
     expect(array_column($again['steps'], 'action'))->toBe(['keep'])
         ->and($again)->not->toHaveKey('journal');
+});
+
+it('names every scope a narrow step removes', function () {
+    v3Token('Mixed', ['entries:read', 'structures:write', 'content:read']);
+
+    [, $report] = migrateV4();
+
+    expect($report['steps'][0]['after'])->toBe(['entries:read'])
+        ->and($report['steps'][0]['reason'])->toContain('structures:write', 'content:read');
 });
 
 it('ends an OAuth grant carrying a replaced scope, refresh token included', function () {

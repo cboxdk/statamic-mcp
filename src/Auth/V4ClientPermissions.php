@@ -126,6 +126,11 @@ final class V4ClientPermissions
         if (File::get($path) !== $before) {
             throw new \RuntimeException('Settings changed during backup.');
         }
-        File::replace($path, $after, 0600);
+        // The file keeps its own mode: a checked-in, team-shared file stays readable.
+        $mode = fileperms($path);
+        if ($mode === false) {
+            throw new \RuntimeException('Settings mode could not be read.');
+        }
+        File::replace($path, $after, $mode & 0777);
     }
 }
