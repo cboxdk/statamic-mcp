@@ -9,7 +9,7 @@ weight: 10
 The package knows the wire format of Statamic's built-in fieldtypes. It cannot
 know the ones an addon adds, and an unknown fieldtype gets two things wrong:
 
-- **No format guidance.** `statamic-blueprints get` reports no `_format_spec`
+- **No format guidance.** `statamic-blueprints-read` `get` reports no `_format_spec`
   for the field, so a client has to guess at the shape from the handle alone.
 - **No input coercion.** The guessed value reaches the fieldtype's own
   `process()`, which was written for Control Panel input and may not survive
@@ -133,8 +133,8 @@ handles to null to restore inheritance. Empty strings, zero values and empty
 lists remain explicit overrides. Creating an entry or term without an SEO
 payload leaves SEO unset so section defaults apply.
 
-`statamic-blueprints get` includes runtime SEO fields and their format guidance.
-`statamic-entries get` and `statamic-terms get` return stored values that can be
+`statamic-blueprints-read` `get` includes runtime SEO fields and their format guidance.
+`statamic-entries-read` `get` and `statamic-terms-read` `get` return stored values that can be
 sent back in an update.
 
 The real-addon integration tests run in the SEO Pro CI job. To run them in an

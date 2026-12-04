@@ -38,7 +38,7 @@ uses scoped Bearer tokens, including OAuth grants. This example is for Cursor's
 
 ### Scoped API Tokens
 - Scopes in `domain:permission` format, plus `*` for full access (expanded to an explicit list when issued)
-- SHA-256 hashed storage, configurable expiry, max tokens per user
+- SHA-256 hashed storage, configurable expiry
 - Bearer tokens and OAuth
 - Created and managed in the Statamic Control Panel
 
@@ -53,7 +53,7 @@ uses scoped Bearer tokens, including OAuth grants. This example is for Cursor's
 - Audit logging for all operations
 - Per-domain tool enablement
 - Path traversal protection
-- PHPStan Level 9 strict typing, with no baseline and no suppressions
+- PHPStan Level 9 strict typing with an empty baseline
 
 ## Available Tools
 

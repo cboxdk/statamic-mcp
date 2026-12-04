@@ -5,9 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-These notes describe the v4 development branch, not a published release.
+## [4.0.0] - 2026-12-04
 
 ### Added
 
@@ -22,7 +20,7 @@ These notes describe the v4 development branch, not a published release.
 - Permission-filtered local-index search in `statamic-system-read`, with content scopes, native record/site permissions and resource policies applied before paging. Missing indexes are not built by reads; hosted search is refused until complete provider pagination is supported. `reindex` in `statamic-system-admin` uses native drivers and requires approval by default.
 - Static cache URL invalidation, queued page warming with inherited pagination queue routing, and Glide clearing. Post-write static modes are `full`, `statamic` and `refresh`; refresh clears before queuing, and unset configuration retains the legacy switch. Native `rules: all` avoids duplicate full clears without mistaking missing URL metadata for deleted HTML files.
 - Optional Forms Pro reference integration: native page-path evaluation, versioned Automagic settings and Address format/sanitization, using package-owned scopes and the standard approval/idempotency pipeline. Page-rule writes validate destinations and conditions; rules on protected fields are hidden and cannot be evaluated through MCP. Forms Pro remains separately installed and licensed.
-- Forms 2 tools (`statamic-forms-read` / `statamic-forms-write`): form definitions, write-only connector configuration, site-bound submission reads, status/date filters, paged JSON exports, status summaries, spam marking and approved deletion. Submission access has its own scopes, separate from form definitions; denied fields apply on both transports.
+- Forms 2 actions in `statamic-forms-read` / `statamic-forms-write`: form definitions, write-only connector configuration, site-bound submission reads, status/date filters, paged JSON exports, status summaries, spam marking and approved deletion. Submission access has its own scopes, separate from form definitions; denied fields apply on both transports.
 - `StatamicMcp::integration()` registers package-owned scopes, domain routers, approval defaults, fieldtype formats and sanitizers, and lifecycle observers. Integration actions use the normal read/write facets, approvals and idempotency over HTTP and stdio, with consent bound to the registered contract and authorization rechecked before persistence. Deferred `Effects` can invalidate static URLs, rebuild named search indexes, repair the Stache and clear Glide images. Legacy `registerTool()` registrations share the same registry without gaining new scopes.
 - Project-local client permission migration in `mcp:migrate-v4` and the installer. Exact Claude Code and Cursor CLI rules for the `statamic` server are previewed, backed up and narrowed to read-only auto-approval; ask/deny rules retain both facets. Global rules, wildcard rules and renamed servers need manual review. The installer generates v4 workflow guidance.
 - `get` can select result paths with `fields`, returning explicit path/value projections after authorization and denied-field filtering. Oversized list pages stop at record boundaries with `truncated` and a resumable cursor. Blueprint reads advertise Claude's `anthropic/maxResultSizeChars` hint. Saved-write receipts remain bounded even with oversized metadata, and replaying an oversized successful write remains a success.
@@ -56,8 +54,9 @@ These notes describe the v4 development branch, not a published release.
 - Lists use `items`, `next_cursor` and `total`, with deterministic ordering and an authenticated opaque cursor instead of `offset`. Configuration catalogs and entry revisions are paginated too. Cursors are tied to the query, permit changing `limit`, and never replace per-call authorization. `content_validate` pages its record stream with the same cursor contract while keeping `findings` and `summary`. Blueprint catalogs preserve identical handles in different namespaces, include taxonomy-specific blueprints and filter denied handles before counting or paging.
 - Tool failures set MCP `isError` and return one `error` object with `code`, `message`, and optional `field`, `valid_values` and `hint`. Codes come from a closed enum; missing records, validation, permissions, missing scopes, approvals, version conflicts and uncertain writes remain distinguishable. Clients must read `error.code` instead of `data.code` or `errors`. Near-miss handles suggest up to three readable resources, never resources hidden by scope, permissions or policy. Unexpected exceptions are handled centrally and hide diagnostics in production, with a correlation id for server-side investigation.
 - Structures `configure` is removed; `update` handles settings, including collection `structure` and `orderable`. Collection tree moves now use the explicit `move` action with `data.entry` and `data.parent`; `update` refuses tree mutations. Existing move permissions, scopes, resource policies and idempotency still apply. Navigation and global-set updates no longer re-check nonexistent Statamic permissions after the router has authorized the call.
+- The 3.7 `statamic-forms` router is now `statamic-forms-read` / `statamic-forms-write` on Forms 2. Form settings are `title`, `store`, `honeypot`, `fields` and `connections`; email notifications are the `email` connection. Settings added with `Form::appendConfigFields()` are refused, and deleting a whole form is no longer an MCP action (delete it in the Control Panel). Tokens need `submissions:read`/`submissions:delete` for submission data.
 - System `config_set` is removed. MCP cannot change its own tool configuration at runtime; edit the site's configuration files instead.
-- Each tool is now two: `statamic-{area}-read`, which only reads, and `statamic-{area}-write` (entries, terms, globals, assets) or `statamic-{area}-admin` (blueprints, structures, users, system), which changes the site. `statamic-content-facade-read` has no write tool. Every tool carries all four behaviour hints. A client rule (`mcp__statamic__*-read` in Claude Code, `Mcp(statamic:*-read)` in Cursor CLI) allows reads; approve `statamic-discover` separately. A read tool lists only read actions and no write arguments; a write action sent to it is refused with the name of the right tool. Client permission rules naming the v3 tools must be updated.
+- Each tool is now two: `statamic-{area}-read`, which only reads, and `statamic-{area}-write` (entries, terms, globals, assets, forms) or `statamic-{area}-admin` (blueprints, structures, users, system), which changes the site. `statamic-content-facade-read` has no write tool. Every tool carries all four behaviour hints. A client rule (`mcp__statamic__*-read` in Claude Code, `Mcp(statamic:*-read)` in Cursor CLI) allows reads; approve `statamic-discover` separately. A read tool lists only read actions and no write arguments; a write action sent to it is refused with the name of the right tool. Client permission rules naming the v3 tools must be updated.
 - One name per argument across every tool, and each action declares what it reads (`needs` and `optional` on `RouterAction`). A missing argument is refused with its name; an argument the action does not take is refused with the ones it does, for reads as well as writes, where v3 silently ignored it. Renamed: entries `version` → `revision_state`; globals `global_set` → `handle`; blueprints `collection_handle`/`taxonomy_handle` → `collection`/`taxonomy`; asset containers `handle` → `container`; asset `filters.folder` → `folder`; structures `config` → `data`. A create names the new resource in `handle` (`container` for assets), and `data.handle` may only repeat it, so the resource policy and the handler always read the same name. The unread `filters` on users, structures and content-facade is removed. See UPGRADE for the full table.
 - `tools/list` shows only the tools the token's scopes and the installation profile let the caller use. A hidden tool can still be called and answers with the scope it needs.
 - The searchable catalog (`search_tools`/`execute_tools`) is off by default: every tool is listed. Turn it on with `STATAMIC_MCP_SEARCHABLE_CATALOG=true` for a client without its own tool search.
@@ -78,7 +77,7 @@ These notes describe the v4 development branch, not a published release.
 - `mcp:statamic:install` now guides an upgrade too: on an existing installation it keeps the config, asks for and saves the stdio profile, runs migrations, shows the `mcp:migrate-v4` plan for the tokens v4 affects with an offer to apply it, and ends with `mcp:doctor`.
 - Route tool and resource authorization through one decision, `McpAuthorizer`. A resource refused for a missing Statamic permission now answers `Permission denied: Cannot get blueprints` like the matching tool call.
 - Tools other packages register in a domain with no scope of their own are refused for every token; v3 let a `*` token reach them.
-- Replace the confirmation token with approvals in the Control Panel. A gated action (by default every delete and blueprint writes) over HTTP answers `APPROVAL_REQUIRED` with an `approval_id`; the person the call acts as approves it under Tools → MCP → Approvals, confirming it is them with Statamic's elevated session, and the client repeats the call with `approval_id`. An approval covers that exact call once, expires after `confirmation.ttl` (now 900 seconds), and stops holding if the record changes. `confirmation_token` is no longer accepted. The model could answer the old token itself; a person now has to approve.
+- Replace the confirmation token with approvals in the Control Panel. A gated action (by default every delete, blueprint writes, entry `restore_revision`/`publish_working_copy`, user account changes and system `reindex`) over HTTP answers `APPROVAL_REQUIRED` with an `approval_id`; the person the call acts as approves it under Tools → MCP → Approvals, confirming it is them with Statamic's elevated session, and the client repeats the call with `approval_id`. An approval covers that exact call once, expires after `confirmation.ttl` (now 900 seconds), and stops holding if the record changes. `confirmation_token` is no longer accepted. The model could answer the old token itself; a person now has to approve.
 
 ### Changed
 
@@ -90,7 +89,7 @@ These notes describe the v4 development branch, not a published release.
 - The scope picker offers collection configurators the entry scopes required by tree reads and moves, and reorderers the entry write scope. These additions follow whether structures are enabled; per-record, site and resource checks remain in force.
 - Writes no longer clear the whole Stache by default. A write repairs the indexes it leaves stale outside its own store: term usage after deletion, sibling order, collection URIs and entry/term indexes, and user role/group membership. `cache.stache_after_write` (`repair`, `clear` or `none`) replaces `clear_stache_after_write`; `false` there is still read as `none`. Static caches are flushed after content writes by default; `static_after_write` can select native invalidation or clear-then-queue refresh instead.
 
-- A write that carries an argument the tool does not declare is refused (`Unknown argument: published. Nothing was written. Field values and flags such as published go inside data.`). A top-level `published` on entries `create` used to be ignored and the entry saved as a draft with success reported; a misspelled argument name used to read as a missing one.
+- A write that carries an argument the tool does not declare is refused ("The create action does not take published. … Nothing was written. Field values and flags such as published go inside data."). A top-level `published` on entries `create` used to be ignored and the entry saved as a draft with success reported; a misspelled argument name used to read as a missing one.
 - OAuth discovery no longer advertises the v3 admin `:write` scopes, which grant nothing in v4. `*` stays advertised; consent expands it to the scopes the user holds.
 
 ### Security
@@ -138,7 +137,6 @@ These notes describe the v4 development branch, not a published release.
 - End OAuth refresh access when scopes or expiry change, revoke orphan grants on user deactivation, and detect replay across the refresh chain. Rotated tokens retain the original grant expiry. Multi-node deployments must use a shared, lock-capable `oauth.lock_store`.
 - Restrict user data to profile/blueprint fields and omit authentication secrets. Reject disallowed browser origins before executing a request; require HTTPS even when older published configuration omits the setting.
 - Limit outbound downloads while cURL receives bytes, preserving DNS pinning and SSRF checks.
-- Require Statamic 6.35.1+ and Laravel MCP 1.1.2+.
 
 ### Fixed
 
@@ -160,7 +158,7 @@ These notes describe the v4 development branch, not a published release.
 - Refuse a top-level `slug` on entry `update` instead of ignoring it; the slug goes inside `data`, as the schema says.
 
 - Report a blueprint write that a `BlueprintCreating`, `BlueprintSaving` or `BlueprintDeleting` listener refused as refused. `create`, `update`, `generate` and `delete` answered success although Statamic saved nothing, and a refused `update` left the changed blueprint in memory for the rest of the request.
-- Report moves in the collection tree (an entry `update` or `create` with `parent`, a collection `update` with `data.entry`) with `write_effects` and `retry_requires_reconciliation` when they fail, as other writes already did, and register their cache clear before the tree is touched. A failing move after a saved edit now reports the edit as `committed` instead of hiding it.
+- Report moves in the collection tree (an entry `update` or `create` with `parent`, a collection `move`) with `write_effects` and `retry_requires_reconciliation` when they fail, as other writes already did, and register their cache clear before the tree is touched. A failing move after a saved edit now reports the edit as `committed` instead of hiding it.
 
 - Preserve committed operation effects when final output filtering fails. Audit/exporter/fallback logger failures after a write cannot turn its stored success into a retryable failure; legacy tool envelopes report unavailable outcome audit separately.
 
@@ -920,7 +918,9 @@ straight to the fix. Thanks to @JorisOrangeStudio and @revans-premier-education.
 - Laravel MCP v0.2.0 integration
 - Comprehensive test suite
 
-[Unreleased]: https://github.com/cboxdk/statamic-mcp/compare/v3.6.2...HEAD
+[4.0.0]: https://github.com/cboxdk/statamic-mcp/compare/v3.7.0...v4.0.0
+[3.7.0]: https://github.com/cboxdk/statamic-mcp/compare/v3.6.3...v3.7.0
+[3.6.3]: https://github.com/cboxdk/statamic-mcp/compare/v3.6.2...v3.6.3
 [3.6.2]: https://github.com/cboxdk/statamic-mcp/compare/v3.6.1...v3.6.2
 [3.6.1]: https://github.com/cboxdk/statamic-mcp/compare/v3.6.0...v3.6.1
 [3.6.0]: https://github.com/cboxdk/statamic-mcp/compare/v3.5.0...v3.6.0

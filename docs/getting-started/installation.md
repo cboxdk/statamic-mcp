@@ -94,7 +94,7 @@ If you didn't run the install command, you can publish the config manually:
 php artisan vendor:publish --tag=statamic-mcp-config
 ```
 
-This creates `config/statamic/mcp.php` where you can customize middleware, rate limits, authentication, and per-domain tool settings.
+This creates `config/statamic/mcp.php` where you can customize rate limits, authentication, and per-domain tool settings.
 
 See [Configuration Reference](../configuration/reference.md) for all available options.
 

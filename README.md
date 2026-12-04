@@ -194,7 +194,7 @@ composer quality
 ```
 
 ### Quality Standards
-- PHPStan Level 9 with zero errors, no baseline and no suppressions
+- PHPStan Level 9 with zero errors and an empty baseline
 - Laravel Pint formatting
 - Strict types on all PHP files
 - Comprehensive test suite

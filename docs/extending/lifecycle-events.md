@@ -6,8 +6,6 @@ weight: 30
 
 # Lifecycle events
 
-This describes the **unreleased v4 contract**.
-
 Tool calls, approval transitions, grant changes and HTTP rejections expose
 metadata-only lifecycle events. A package can observe them for metrics, traces,
 its own audit or notifications. An observer cannot veto, change or undo a call.

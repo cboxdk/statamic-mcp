@@ -243,7 +243,7 @@ On `create`, `blueprint` must be an exact handle belonging to the named collecti
 
 A page builder's format spec is proportional to every set it can hold, so the
 full response for a large blueprint can exceed the response size limit at any
-useful depth. Pass `field` to `statamic-blueprints get` with a dot path to scope
+useful depth. Pass `field` to `statamic-blueprints-read` `get` with a dot path to scope
 the response to one field or set:
 
 ```json
@@ -268,8 +268,8 @@ and it is stored:
 ```
 
 Send `null` to clear it and fall back to the collection's template. A non-string
-value is refused. `parent` is not writable this way — an entry's parent comes
-from the structure tree, not its data.
+value is refused. `parent` in `data` moves the entry in the collection tree
+(it also needs `structures:admin`); see [Collection trees](collection-trees.md).
 
 #### Updating one section of a page builder
 
@@ -296,8 +296,9 @@ change. Without `expected_version` the write is unconditional, as before.
 
 #### Actions that need a person's approval
 
-Over HTTP, gated actions (by default every `delete`, blueprint writes and entry
-`restore_revision`/`publish_working_copy`; see `confirmation.actions`) do not run
+Over HTTP, gated actions (by default every `delete`, blueprint writes, entry
+`restore_revision`/`publish_working_copy`, user account changes and system `reindex`;
+see `confirmation.actions`) do not run
 on the first call. The answer is `APPROVAL_REQUIRED` with an `approval_id`, and
 nothing is saved. The person the call acts as opens **Tools → MCP → Approvals**
 in the Control Panel, checks the exact call and approves it, confirming it is
@@ -357,7 +358,7 @@ Global set structure and values management with multi-site support.
 |--------|-------------|----------------|
 | `list` | List global sets | — |
 | `get` | Get global set | `handle`, `site` |
-| `update` | Update values | `handle`, `site`, `data`, `merge_strategy`, `expected_version` |
+| `update` | Update values | `handle`, `site`, `data`, `expected_version` |
 
 `get` and `update` report the site's `version`, and `update` takes
 `expected_version` the same way as entries. Each site's values are stored on
@@ -496,7 +497,7 @@ System information, health checks, cache management, and configuration access.
 |--------|-------------|----------------|
 | `info` | Get system information | — |
 | `health` | Health check status | — |
-| `cache_status` | Check cache status and statistics | `include_details` |
+| `cache_status` | Check cache status and statistics | `cache_type` |
 | `cache_clear` | Clear system caches | `cache_type` (all, stache, static, glide, views, app, config, route) |
 | `cache_warm` | Warm the Stache or queue static pages | `cache_type` (stache, static, all) |
 | `invalidate_urls` | Invalidate a validated batch of site URLs | `urls` |
@@ -612,18 +613,20 @@ Blueprint handles are completed within the selected namespace.
 
 ## Tool Annotations
 
-Tools declare behavior annotations:
+Every tool states all four behaviour hints explicitly. A `-read` tool is
+`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true` and
+`openWorldHint: false`. A `-write`/`-admin` tool is not read-only, is destructive and
+not idempotent. Only two are open-world: `statamic-assets-write`, because upload can
+fetch a `source_url`, and `statamic-system-admin`, because reindexing can reach a hosted
+search driver such as Algolia.
 
-- **`#[IsReadOnly]`** — Tool only reads data and has no side effects
-- **`#[IsIdempotent]`** — Tool can be called multiple times safely with the same result
-
-Tools also declare a **`#[Title]`** — the human-readable name a client shows in its
-UI, distinct from the protocol name (`statamic-entries` → "Statamic Entries").
+Each tool also has a title a client shows in its UI, distinct from the protocol name
+(`statamic-entries-read` → "Statamic Entries (read)").
 
 ### V4 structure deletion
 
-Collections and taxonomies must be empty before they can be deleted. `force: true`
-does not bypass this requirement. Delete content explicitly through the corresponding
+Collections and taxonomies must be empty before they can be deleted. There is no
+`force` option. Delete content explicitly through the corresponding
 entry or term actions, with their normal permission and resource checks. MCP does not
 provide a transaction across these individual deletions. Blueprint cleanup occurs only
 after the parent accepts deletion; an unknown write outcome requires reconciliation

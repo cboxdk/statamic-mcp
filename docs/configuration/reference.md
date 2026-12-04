@@ -24,7 +24,7 @@ Controls the HTTP-accessible MCP endpoint.
     'enabled' => env('STATAMIC_MCP_WEB_ENABLED', false),
     'path' => env('STATAMIC_MCP_WEB_PATH', '/mcp/statamic'),
     'require_https' => env('STATAMIC_MCP_WEB_REQUIRE_HTTPS', true),
-    'allowed_origins' => [], // e.g. ['https://your-app.com'] or ['*']
+    'allowed_origins' => [], // e.g. ['https://your-app.com']; ['*'] is rejected in production
 ],
 ```
 
@@ -59,7 +59,7 @@ Controls authentication enforcement, audit logging, and system hardening.
 | `security.tool_timeout_seconds` | `STATAMIC_MCP_TOOL_TIMEOUT` | `30` | Duration warning budget; does not interrupt PHP or turn completed writes into failures |
 | `security.max_response_size` | `STATAMIC_MCP_MAX_RESPONSE_SIZE` | `100000` | Largest tool response in bytes before it is refused; `0` disables the guard |
 | `security.reject_unknown_fields` | `STATAMIC_MCP_REJECT_UNKNOWN_FIELDS` | `true` | Refuse writes carrying keys that are not field handles inside a set, grid row or group |
-| `security.url_import.enabled` | `STATAMIC_MCP_URL_IMPORT_ENABLED` | `true` | Let `statamic-assets` upload fetch a file from a URL (`source_url`) |
+| `security.url_import.enabled` | `STATAMIC_MCP_URL_IMPORT_ENABLED` | `true` | Let `statamic-assets-write` `upload` fetch a file from a URL (`source_url`) |
 | `security.url_import.timeout` | `STATAMIC_MCP_URL_IMPORT_TIMEOUT` | `15` | Seconds allowed for the download |
 | `security.url_import.allowed_hosts` | `STATAMIC_MCP_URL_IMPORT_ALLOWED_HOSTS` | *(any public host)* | Comma-separated hosts or wildcards (`*.example.com`) files may be fetched from |
 | `security.url_import.block_private_ips` | `STATAMIC_MCP_URL_IMPORT_BLOCK_PRIVATE_IPS` | `true` | Refuse private and reserved addresses. Turn off only for local development |
@@ -135,18 +135,9 @@ Controls request throttling for the web endpoint. Skipped in CLI context.
 
 ## Cache
 
-Whether a write clears Statamic's caches — and it does, because Statamic does not rebuild
-the indexes that *depend* on a write. Change a field's `max_items` and its index keeps the
-old shape until a query throws on it; change a collection's mount and every entry 404s;
-remove a taxonomy and `whereTaxonomy()` goes on returning entries.
-
-**What changed in 3.1.0 is *when*.** The clear used to run through Artisan in the middle
-of the request, resetting the in-memory stores while the call was still using them. On a
-live multisite the tree repository returned nothing, Statamic padded the empty tree with
-every entry at root, nested URLs flattened and a random entry became the homepage. It now
-runs once the tool call is finished — the response is built, nothing further reads
-Statamic, and the next call starts fresh. Same coverage, without the mechanism that did
-the damage.
+Statamic does not rebuild the indexes that *depend* on a write, so a write brings them
+up to date afterwards. That work runs once the tool call is finished, never in the middle
+of it: resetting the stores mid-call once emptied a live site's collection tree (#53).
 
 ```php
 'cache' => [
@@ -177,7 +168,7 @@ that clear runs immediately, because it was asked for.
 
 ### `url_import`
 
-`statamic-assets` `upload` with a `source_url` makes the server download the file. A
+`statamic-assets-write` `upload` with a `source_url` makes the server download the file. A
 remote client can name an image on the web but cannot reasonably send megabytes of
 base64 through a tool call; this is how it adds one.
 
@@ -240,7 +231,7 @@ filtering and response-size limit.
 
 `require_statamic_permission` keeps the Statamic permission check (`configure fields`,
 `configure collections` or `configure taxonomies`) on top of the token scope and the
-resource-policy allowlist. It covers the read actions of the `statamic-blueprints` tool
+resource-policy allowlist. It covers the `statamic-blueprints-read` tool
 too (including fieldset and fieldtype reads), so the tool and the resources never
 disagree about who may read a schema. Set it to `false` if your editors hold none of
 those and you would rather let the token scope you minted decide who may read schema.
@@ -296,6 +287,7 @@ Each domain can be toggled via `STATAMIC_MCP_TOOL_{NAME}_ENABLED` environment va
     'globals' => ['enabled' => env('STATAMIC_MCP_TOOL_GLOBALS_ENABLED', true)],
     'structures' => ['enabled' => env('STATAMIC_MCP_TOOL_STRUCTURES_ENABLED', true)],
     'assets' => ['enabled' => env('STATAMIC_MCP_TOOL_ASSETS_ENABLED', true)],
+    'forms' => ['enabled' => env('STATAMIC_MCP_TOOL_FORMS_ENABLED', true)],
     'users' => ['enabled' => env('STATAMIC_MCP_TOOL_USERS_ENABLED', true)],
     'system' => ['enabled' => env('STATAMIC_MCP_TOOL_SYSTEM_ENABLED', true)],
     'content-facade' => ['enabled' => env('STATAMIC_MCP_TOOL_CONTENT_FACADE_ENABLED', true)],
@@ -350,6 +342,7 @@ Configure which storage backends to use for tokens and audit logs. Swap to datab
 |-----|---------|-------------|
 | `stores.tokens` | `FileTokenStore::class` | Token storage driver (`FileTokenStore` or `DatabaseTokenStore`) |
 | `stores.audit` | `FileAuditStore::class` | Audit log storage driver (`FileAuditStore` or `DatabaseAuditStore`) |
+| `stores.operations` | `FileOperationStore::class` | Idempotency and approval records (`FileOperationStore` or `DatabaseOperationStore`) |
 
 ```php
 'stores' => [
@@ -407,6 +400,8 @@ File paths used by the file-based storage drivers.
 | `storage.oauth_clients_path` | `storage_path('statamic-mcp/oauth/clients')` | OAuth client registrations |
 | `storage.oauth_codes_path` | `storage_path('statamic-mcp/oauth/codes')` | OAuth authorization codes |
 | `storage.oauth_refresh_path` | `storage_path('statamic-mcp/oauth/refresh')` | OAuth refresh tokens |
+| `storage.operations_path` | `storage_path('statamic-mcp/operations')` | File operation store |
+| `storage.migrations_path` | `storage_path('statamic-mcp/migrations')` | `mcp:migrate-v4` journals |
 
 ```php
 'storage' => [
@@ -480,7 +475,7 @@ STATAMIC_MCP_RESOURCES_REQUIRE_PERMISSION=true
 
 # OAuth 2.1
 STATAMIC_MCP_OAUTH_ENABLED=true
-STATAMIC_MCP_OAUTH_DRIVER=BuiltInOAuthDriver
+# STATAMIC_MCP_OAUTH_DRIVER="Cboxdk\\StatamicMcp\\OAuth\\Drivers\\BuiltInOAuthDriver"
 STATAMIC_MCP_OAUTH_CODE_TTL=600
 STATAMIC_MCP_OAUTH_CLIENT_TTL=2592000
 STATAMIC_MCP_OAUTH_TOKEN_TTL=604800
@@ -488,6 +483,14 @@ STATAMIC_MCP_OAUTH_REFRESH_TOKEN_TTL=2592000
 STATAMIC_MCP_OAUTH_DEFAULT_SCOPES=blueprints:read,structures:read,entries:read,terms:read,globals:read,assets:read,system:read,content-facade:read
 STATAMIC_MCP_OAUTH_MAX_CLIENTS=50
 STATAMIC_MCP_OAUTH_MAX_CLIENTS_PER_IP=5
+STATAMIC_MCP_OAUTH_UNUSED_CLIENT_TTL=86400
+# Required on multiple nodes: a shared lock-capable cache store
+# STATAMIC_MCP_OAUTH_LOCK_STORE=redis
+
+# Local stdio server
+STATAMIC_MCP_STDIO_PROFILE=editor
+# Needed only for registered integration actions over stdio
+# STATAMIC_MCP_STDIO_TOKEN=
 
 # OAuth: Client ID Metadata Documents
 STATAMIC_MCP_OAUTH_CIMD_ENABLED=true
@@ -503,6 +506,7 @@ STATAMIC_MCP_TOOL_TERMS_ENABLED=true
 STATAMIC_MCP_TOOL_GLOBALS_ENABLED=true
 STATAMIC_MCP_TOOL_STRUCTURES_ENABLED=true
 STATAMIC_MCP_TOOL_ASSETS_ENABLED=true
+STATAMIC_MCP_TOOL_FORMS_ENABLED=true
 STATAMIC_MCP_TOOL_USERS_ENABLED=true
 STATAMIC_MCP_TOOL_SYSTEM_ENABLED=true
 STATAMIC_MCP_TOOL_CONTENT_FACADE_ENABLED=true

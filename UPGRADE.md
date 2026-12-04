@@ -6,9 +6,6 @@ touched by any step below.
 
 v4 requires Statamic **6.44+** and Laravel MCP **1.3+**.
 
-This guide describes the unreleased v4 branch. Do not treat it as confirmation
-that a v4 package has been published or the release verification is complete.
-
 ## Forms 2
 
 Use `statamic-forms-read` / `statamic-forms-write`, with the `form` argument.
@@ -22,7 +19,9 @@ Grant `forms:read` / `forms:write` for definitions, and separately
 Existing tokens do not gain these scopes. Deletion requires approval by default;
 spam marking requires both `forms:write` and `submissions:read`. Connector
 configuration is write-only, including in approval previews and audit logs.
-See [Forms](docs/tools/forms.md) for actions and input shapes.
+Email notifications are the `email` connection. The 3.7 form `delete` action and
+settings added with `Form::appendConfigFields()` are not available in v4; delete a
+form in the Control Panel. See [Forms](docs/tools/forms.md) for actions and input shapes.
 
 ## Steps
 
@@ -93,10 +92,10 @@ without blocking writers; totals still scan the active log (at most its last
 50 MiB), not archived history. See [audit reads](docs/configuration/reference.md#activity-and-audit-reads).
 
 Observer consumers must account for terminal events after response sizing and
-cache work, with `approval.consumed` before `execution.completed`. The unreleased
+cache work, with `approval.consumed` before `execution.completed`. The v4
 contract adds `approval.expired`, middleware-level `request.rejected`, and bounded
 diagnostic/timing metadata. `response_bytes` measures the encoded envelope, not
-network traffic. This implementation is still under test; see
+network traffic. See
 [lifecycle events](docs/extending/lifecycle-events.md) before changing consumers.
 
 ## Addon integrations
@@ -216,6 +215,7 @@ contain other client configuration secrets; keep them out of version control.
   | `statamic-terms` | `statamic-terms-read` | `statamic-terms-write` |
   | `statamic-globals` | `statamic-globals-read` | `statamic-globals-write` |
   | `statamic-assets` | `statamic-assets-read` | `statamic-assets-write` |
+  | `statamic-forms` (3.7) | `statamic-forms-read` | `statamic-forms-write` |
   | `statamic-blueprints` | `statamic-blueprints-read` | `statamic-blueprints-admin` |
   | `statamic-structures` | `statamic-structures-read` | `statamic-structures-admin` |
   | `statamic-users` | `statamic-users-read` | `statamic-users-admin` |
