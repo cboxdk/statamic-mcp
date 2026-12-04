@@ -462,10 +462,11 @@ class ServiceProvider extends AddonServiceProvider
      * and raising max_response_size would not help because it is a different
      * key entirely.
      *
-     * So the budget is derived: double the addon's ceiling to absorb the
-     * duplicate, plus slack for the wrapper. A batch of several large results
-     * can still exceed it, which is the limit doing its job — it reports how
-     * many calls completed so the client can retry in smaller batches.
+     * So the budget is derived: three times the addon's ceiling, which bounds
+     * the duplicate and its escaping (see toolSearchOutputBudget()). A batch of
+     * several large results can still exceed it, which is the limit doing its
+     * job — it reports how many calls completed so the client can retry in
+     * smaller batches.
      *
      * An operator who has set max_output_bytes themselves keeps their value;
      * only the library's untouched default is replaced.

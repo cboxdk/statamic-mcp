@@ -329,9 +329,10 @@ class StatamicMcpServer extends Server
     /**
      * Whether the rarely-used tools are kept out of the catalog.
      *
-     * On by default: the full catalog is ~31 KB, which every client pays for on
-     * every connection before it has asked anything. Operators whose client
-     * handles search_tools poorly can opt out and get all of them listed.
+     * Off by default (catalog.searchable): execute_tools cannot advertise each
+     * routed tool's behaviour hints, so every tool is listed. Turning it on
+     * saves the full catalog (~31 KB) that every client otherwise pays for on
+     * every connection before it has asked anything.
      */
     private function searchableCatalogEnabled(): bool
     {

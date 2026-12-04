@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cboxdk\StatamicMcp\Tests\E2E;
 
 use Cboxdk\StatamicMcp\Auth\TokenService;
+use Cboxdk\StatamicMcp\Mcp\Servers\StatamicMcpServer;
 use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Cboxdk\StatamicMcp\Tests\Concerns\CreatesAuthenticatedUser;
 use Cboxdk\StatamicMcp\Tests\TestCase;
@@ -125,5 +126,17 @@ class AdminDashboardTest extends TestCase
                 ->assertInertia(fn (AssertableInertia $page) => $page->where('auditStatuses', fn ($options) => collect($options)->pluck('value')->all() === $statuses
                     && collect($options)->every(fn ($option) => $option['label'] !== '' && $option['color'] !== '')));
         }
+    }
+
+    public function test_the_tool_count_is_what_clients_are_offered(): void
+    {
+        // Routers count as their read and write tools, as clients list them.
+        $this->actingAsAdmin()
+            ->get(cp_route('statamic-mcp.admin'))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('systemStats.tool_count', count(StatamicMcpServer::presentedTools())));
+
+        config(['statamic.mcp.tools.entries.enabled' => false]);
+        $this->get(cp_route('statamic-mcp.admin'))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('systemStats.tool_count', count(StatamicMcpServer::presentedTools()) - 2));
     }
 }
