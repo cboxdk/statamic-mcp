@@ -1554,6 +1554,19 @@ class EntriesRouter extends BaseRouter
     }
 
     /**
+     * An entry addressed by id is approved for the site of the entry the call
+     * writes, not the default site a missing `site` would otherwise name.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    protected function approvalSite(array $arguments): string
+    {
+        $entry = is_string($arguments['id'] ?? null) ? $this->resolveTargetEntry($arguments) : null;
+
+        return $entry?->site()->handle() ?? $this->resolveSiteHandle($arguments);
+    }
+
+    /**
      * The entry an id-addressed action acts on: its localization in `site`
      * when the caller names a site (null when it has none there), otherwise
      * exactly the entry the id names, never another site's copy. The version

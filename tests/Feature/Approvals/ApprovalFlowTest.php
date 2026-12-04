@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Cboxdk\StatamicMcp\Approvals\Approvals;
 use Cboxdk\StatamicMcp\Mcp\Tools\Routers\BlueprintsRouter;
 use Cboxdk\StatamicMcp\Mcp\Tools\Routers\EntriesRouter;
 use Cboxdk\StatamicMcp\Mcp\Tools\Routers\UsersRouter;
@@ -202,6 +203,26 @@ it('binds an approval to the localization it publishes', function () {
     $refused = (new EntriesRouter)->execute($call + ['approval_id' => $asked['data']['approval_id']]);
     expect($refused['data']['code'] ?? null)->toBe('APPROVAL_STALE', json_encode($refused))
         ->and(Entry::find('ap-en')->get('title'))->toBe('Home');
+});
+
+it('names the site of the entry it writes, not the default site', function () {
+    $this->apOwner->makeSuper()->save();
+    config(['statamic.system.multisite' => true]);
+    Site::setSites([
+        'nl' => ['name' => 'Nederlands', 'locale' => 'nl_NL', 'url' => '/'],
+        'en' => ['name' => 'English', 'locale' => 'en_US', 'url' => '/en/'],
+    ]);
+    Collection::make('ap_label')->sites(['nl', 'en'])->save();
+    $origin = Entry::make()->id('al-nl')->collection('ap_label')->locale('nl')->slug('thuis')->data(['title' => 'Thuis']);
+    $origin->save();
+    $origin->makeLocalization('en')->id('al-en')->slug('home')->data(['title' => 'Home'])->save();
+
+    // No site: the call deletes the en localization the id names.
+    $asked = (new EntriesRouter)->execute(['action' => 'delete', 'collection' => 'ap_label', 'id' => 'al-en']);
+    $intent = app(Approvals::class)->pendingRequest($asked['data']['approval_id'], 'user:ap-owner');
+
+    expect($intent?->site)->toBe('en')
+        ->and(app(Approvals::class)->pendingFor('user:ap-owner')[0]['preview']['site'] ?? null)->toBe('en');
 });
 
 it('never stands in for authorization: a permission lost after approval still refuses', function () {

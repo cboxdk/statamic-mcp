@@ -815,6 +815,17 @@ abstract class BaseRouter extends BaseStatamicTool
     }
 
     /**
+     * The site an approval names: the one the call acts on. A router whose
+     * record decides the site (an entry addressed by id) overrides this.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    protected function approvalSite(array $arguments): string
+    {
+        return $this->resolveSiteHandle($arguments);
+    }
+
+    /**
      * Without approval_id: record the call and ask the person to approve it in
      * the Control Panel. With it: run that exact call once, if it was approved
      * and the record has not changed since.
@@ -835,10 +846,10 @@ abstract class BaseRouter extends BaseStatamicTool
 
         if ($id === null) {
             $intent = OperationIntent::forToolCall(bin2hex(random_bytes(32)), $actor, $grant, $this->getDomain(), $action,
-                $this->actionEffect($action), $this->resolveSiteHandle($arguments), $profile, 'http', $this->boundInput($arguments),
+                $this->actionEffect($action), $this->approvalSite($arguments), $profile, 'http', $this->boundInput($arguments),
                 app(IntegrationRegistry::class)->binding(static::class, $action), app(IntegrationRegistry::class)->version(static::class));
             $preview = [
-                'tool' => $this->name(), 'action' => $action, 'site' => $this->resolveSiteHandle($arguments),
+                'tool' => $this->name(), 'action' => $action, 'site' => $this->approvalSite($arguments),
                 'description' => $this->describeForApproval($action, $arguments),
                 'arguments' => self::withoutSecrets($this->boundInput($arguments)),
                 'expected_version' => $this->currentResourceVersion($arguments),
@@ -856,7 +867,7 @@ abstract class BaseRouter extends BaseStatamicTool
             return $this->createErrorResponse('approval_id must be the string from the APPROVAL_REQUIRED answer.')->toArray();
         }
         $intent = OperationIntent::forToolCall(str_repeat('0', 64), $actor, $grant, $this->getDomain(), $action,
-            $this->actionEffect($action), $this->resolveSiteHandle($arguments), $profile, 'http', $this->boundInput($arguments),
+            $this->actionEffect($action), $this->approvalSite($arguments), $profile, 'http', $this->boundInput($arguments),
             app(IntegrationRegistry::class)->binding(static::class, $action), app(IntegrationRegistry::class)->version(static::class));
         $outcome = $approvals->execute($id, $intent, $this->currentResourceVersion($arguments),
             fn (): array => $this->observedAction($action, $id, $arguments), fn (): ?string => $this->writeEffectsSoFar());
