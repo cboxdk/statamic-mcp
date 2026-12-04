@@ -75,6 +75,12 @@ it('refuses local security stores for an explicitly shared deployment', function
         'statamic.mcp.oauth.driver' => DatabaseOAuthDriver::class]);
     $checks = collect(mcpDoctorReport()['checks'])->keyBy('id');
     expect($checks['storage.multi_node']['status'])->toBe('warn');
+
+    // A v3 config has no operations store; the runtime then uses the file store.
+    $stores = config('statamic.mcp.stores');
+    unset($stores['operations']);
+    config(['statamic.mcp.stores' => $stores]);
+    expect(collect(mcpDoctorReport()['checks'])->keyBy('id')['storage.multi_node']['status'])->toBe('fail');
 });
 
 it('fails unsupported durable audit and revocation contracts without resolving their drivers', function () {

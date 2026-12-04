@@ -113,8 +113,9 @@ final class DoctorCommand extends Command
         $add('storage.oauth_revocation', $revokes ? 'pass' : 'fail', $revokes
             ? 'The configured OAuth driver supports user-grant revocation.' : 'Set statamic.mcp.oauth.driver to an OAuthDriver implementation supporting user-grant revocation.');
         if (config('statamic.mcp.operations.multi_node') === true) {
-            $local = config('statamic.mcp.stores.operations') === FileOperationStore::class
-                || config('statamic.mcp.stores.tokens') === FileTokenStore::class
+            // Same defaults as the runtime bindings: a v3 config has no operations store.
+            $local = config('statamic.mcp.stores.operations', FileOperationStore::class) === FileOperationStore::class
+                || config('statamic.mcp.stores.tokens', FileTokenStore::class) === FileTokenStore::class
                 || $oauth === BuiltInOAuthDriver::class;
             $add('storage.multi_node', $local ? 'fail' : 'warn', $local
                 ? 'statamic.mcp.operations.multi_node requires shared stores: configure statamic.mcp.stores.tokens, statamic.mcp.stores.operations and statamic.mcp.oauth.driver.'
