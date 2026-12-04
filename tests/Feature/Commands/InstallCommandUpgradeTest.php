@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Cboxdk\StatamicMcp\Actions\Operations\DatabaseOperationStore;
 use Cboxdk\StatamicMcp\Console\InstallCommand;
 use Cboxdk\StatamicMcp\Contracts\TokenStore;
+use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -182,4 +184,58 @@ it('refuses an upgrade with HTTP enabled but no HTTP profile, and saves an expli
         ->expectsOutputToContain('Saved STATAMIC_MCP_HTTP_PROFILE=editor');
     expect(File::get(base_path('.env')))->toContain("STATAMIC_MCP_HTTP_PROFILE=editor\n", "STATAMIC_MCP_STDIO_PROFILE=read_only\n")
         ->and(config('statamic.mcp.profiles.http'))->toBe('editor');
+});
+
+/** Stands in for Laravel's migrate so the installer's handling of its answer can be tested. */
+function fakeMigrate(int $exitCode): object
+{
+    $migrate = new class extends Command
+    {
+        protected $signature = 'migrate {--force}';
+
+        public int $exitCode = 0;
+
+        /** @var list<bool> */
+        public array $forced = [];
+
+        public function handle(): int
+        {
+            $this->forced[] = (bool) $this->option('force');
+
+            return $this->exitCode;
+        }
+    };
+    $migrate->exitCode = $exitCode;
+    app(Kernel::class)->registerCommand($migrate);
+
+    return $migrate;
+}
+
+it('fails the install when migrations fail instead of reporting success', function () {
+    config(['statamic.mcp.stores.operations' => DatabaseOperationStore::class]);
+    $migrate = fakeMigrate(1);
+    File::put(base_path('.claude/settings.json'), '{"permissions":{"allow":["mcp__statamic__statamic-entries"]}}');
+
+    $this->artisan('mcp:statamic:install', ['--upgrade' => true, '--profile' => 'read_only', '--no-interaction' => true])
+        ->expectsOutputToContain('Migrations did not complete')
+        ->doesntExpectOutputToContain('Migrations completed successfully')
+        ->assertExitCode(1);
+
+    expect($migrate->forced)->toBe([true])
+        ->and(File::exists(base_path('.claude/settings.json.pre-mcp-v4')))->toBeFalse()
+        ->and(File::exists(base_path('.ai/guidelines/statamic-mcp.md')))->toBeFalse();
+});
+
+it('forces migrate on an upgrade without overwriting configuration, and only with --force on a fresh install', function () {
+    config(['statamic.mcp.stores.operations' => DatabaseOperationStore::class]);
+    $migrate = fakeMigrate(0);
+
+    $this->artisan('mcp:statamic:install', ['--upgrade' => true, '--profile' => 'read_only', '--no-interaction' => true])
+        ->expectsOutputToContain('Migrations completed successfully')
+        ->doesntExpectOutputToContain('Publishing configuration')
+        ->assertExitCode(0);
+    File::deleteDirectory(base_path('.ai'));
+    $this->artisan('mcp:statamic:install', ['--profile' => 'read_only', '--no-interaction' => true]);
+
+    expect($migrate->forced)->toBe([true, false]);
 });

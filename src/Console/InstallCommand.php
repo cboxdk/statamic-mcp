@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cboxdk\StatamicMcp\Console;
 
+use Cboxdk\StatamicMcp\Actions\Operations\DatabaseOperationStore;
 use Cboxdk\StatamicMcp\Auth\V4ClientPermissions;
 use Cboxdk\StatamicMcp\Auth\V4TokenMigration;
 use Cboxdk\StatamicMcp\Contracts\TokenStore;
@@ -82,7 +83,9 @@ class InstallCommand extends Command
         if ($this->httpProfile !== null) {
             $this->writeProfileToEnv('http', $this->httpProfile);
         }
-        $this->runMigrations();
+        if (! $this->runMigrations($upgrading)) {
+            return self::FAILURE;
+        }
 
         if ($upgrading) {
             $this->reviewTokensForV4();
@@ -298,43 +301,58 @@ class InstallCommand extends Command
         $this->newLine();
     }
 
-    protected function runMigrations(): void
+    /**
+     * An upgrade passes --force to migrate: the operator asked for it, and a
+     * production migrate would otherwise answer its own prompt with "no" when
+     * nobody is there to see it. --force on the installer stays about
+     * overwriting configuration and client files.
+     */
+    protected function runMigrations(bool $upgrading): bool
     {
         if ($this->option('skip-migrations')) {
             $this->info('⏭️  Skipping migrations (--skip-migrations flag).');
             $this->newLine();
 
-            return;
+            return true;
         }
 
         if (! $this->requiresDatabaseMigrations()) {
             $this->info('⏭️  Skipping migrations — file-based storage drivers configured (no database needed).');
             $this->newLine();
 
-            return;
+            return true;
         }
 
         $this->info('🗄️  Running migrations...');
 
         try {
-            $this->call('migrate', [
-                '--force' => $this->option('force'),
+            $code = $this->call('migrate', [
+                '--force' => $upgrading || (bool) $this->option('force'),
             ]);
-
-            $this->info('✅ Migrations completed successfully.');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             $this->error('❌ Migration failed: ' . $e->getMessage());
+            $code = self::FAILURE;
+        }
+
+        if ($code !== self::SUCCESS) {
+            $this->error('❌ Migrations did not complete, so the MCP tables are not up to date. The installer stopped before reviewing tokens or writing client files.');
             $this->newLine();
+            $this->warn('💡 Run php artisan migrate --force, then run this installer again.');
             $this->warn('💡 If you don\'t need database storage, set file-based drivers in config/statamic/mcp.php:');
             $this->line('   \'stores\' => [');
             $this->line('       \'tokens\' => \\Cboxdk\\StatamicMcp\\Storage\\Tokens\\FileTokenStore::class,');
             $this->line('       \'audit\'  => \\Cboxdk\\StatamicMcp\\Storage\\Audit\\FileAuditStore::class,');
+            $this->line('       \'operations\' => \\Cboxdk\\StatamicMcp\\Actions\\Operations\\FileOperationStore::class,');
             $this->line('   ]');
-            $this->newLine();
             $this->warn('💡 Or re-run with: php artisan mcp:statamic:install --skip-migrations');
+
+            return false;
         }
 
+        $this->info('✅ Migrations completed successfully.');
         $this->newLine();
+
+        return true;
     }
 
     /**
@@ -345,8 +363,10 @@ class InstallCommand extends Command
         $tokenDriver = config('statamic.mcp.stores.tokens');
         $auditDriver = config('statamic.mcp.stores.audit');
         $oauthDriver = config('statamic.mcp.oauth.driver');
+        $operationDriver = config('statamic.mcp.stores.operations');
 
         return (is_string($tokenDriver) && is_a($tokenDriver, DatabaseTokenStore::class, true))
+            || (is_string($operationDriver) && is_a($operationDriver, DatabaseOperationStore::class, true))
             || (is_string($auditDriver) && is_a($auditDriver, DatabaseAuditStore::class, true))
             || (is_string($oauthDriver) && is_a($oauthDriver, DatabaseOAuthDriver::class, true));
     }
