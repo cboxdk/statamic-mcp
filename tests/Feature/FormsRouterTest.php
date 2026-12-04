@@ -237,6 +237,18 @@ class FormsRouterTest extends TestCase
         $this->assertNull(Form::find('contact')->submission('1700000001.100'));
     }
 
+    public function test_a_read_only_token_is_not_offered_the_forms_write_tool(): void
+    {
+        foreach ([['forms:read'], ['forms:read', 'submissions:read'], ['submissions:read']] as $scopes) {
+            $this->issue($scopes);
+            $names = array_column($this->rpc('tools/list', [])->assertOk()->json('result.tools'), 'name');
+            $this->assertContains('statamic-forms-read', $names, implode(' ', $scopes));
+            $this->assertNotContains('statamic-forms-write', $names, implode(' ', $scopes));
+        }
+        $this->issue(['forms:read', 'submissions:delete']);
+        $this->assertContains('statamic-forms-write', array_column($this->rpc('tools/list', [])->assertOk()->json('result.tools'), 'name'));
+    }
+
     public function test_deleted_submissions_replay_without_bypassing_authorization(): void
     {
         $arguments = ['id' => '1700000001.100', 'idempotency_key' => 'delete-once'];
