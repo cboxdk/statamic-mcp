@@ -6,6 +6,7 @@ namespace Cboxdk\StatamicMcp\Tests\Feature;
 
 use Cboxdk\StatamicMcp\Mcp\Resources\BlueprintIndexResource;
 use Cboxdk\StatamicMcp\Mcp\Resources\BlueprintResource;
+use Cboxdk\StatamicMcp\Mcp\Tools\Routers\BlueprintsRouter;
 use Cboxdk\StatamicMcp\Testing\InteractsWithMcp;
 use Cboxdk\StatamicMcp\Tests\TestCase;
 use Statamic\Facades\Blueprint;
@@ -73,6 +74,25 @@ class McpResourcesTest extends TestCase
                 'code' => 'NOT_FOUND',
             ])
             ->assertHasErrors(['Blueprint not found']);
+    }
+
+    public function test_a_collections_default_blueprint_is_readable_but_not_deletable(): void
+    {
+        // No saved blueprint file: Statamic uses its default blueprint, named
+        // after the singular handle, for every entry in the collection.
+        Collection::make('default_pages')->save();
+
+        $this->mcpResource(BlueprintIndexResource::class)
+            ->assertSee('statamic://blueprints/collections.default_pages/default_page');
+        $this->mcpResource(BlueprintResource::class, ['namespace' => 'collections.default_pages', 'handle' => 'default_page'])
+            ->assertOk()->assertSee('"handle":"default_page"');
+        $this->mcpTool(BlueprintsRouter::class, ['action' => 'get', 'namespace' => 'collections', 'collection' => 'default_pages', 'handle' => 'default_page'])
+            ->assertOk()->assertStructuredContentPath('success', true)->assertStructuredContentPath('data.blueprint.handle', 'default_page');
+
+        // There is no stored record to delete, so delete must not claim it did.
+        $deleted = (new BlueprintsRouter)->execute(['action' => 'delete', 'namespace' => 'collections', 'collection' => 'default_pages', 'handle' => 'default_page']);
+        $this->assertFalse($deleted['success']);
+        $this->assertSame('NOT_FOUND', $deleted['error']['code']);
     }
 
     public function test_resource_policy_hides_blueprints_from_the_index(): void

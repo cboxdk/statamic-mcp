@@ -93,7 +93,7 @@ final class ContentWorkflowPrompt extends Prompt implements Completable
         }
         $blueprint = $this->read(new BlueprintsRouter, $schemaArguments);
         if (($blueprint['success'] ?? false) !== true) {
-            throw ValidationException::withMessages(['blueprint' => json_encode($blueprint, JSON_THROW_ON_ERROR)]);
+            throw ValidationException::withMessages(['blueprint' => $this->failure($blueprint)]);
         }
         $context = ['arguments' => $arguments, 'blueprint' => $blueprint['data']];
         if (isset($arguments['id'])) {
@@ -106,7 +106,7 @@ final class ContentWorkflowPrompt extends Prompt implements Completable
             }
             $entry = $this->read(new EntriesRouter, $entryArguments);
             if (($entry['success'] ?? false) !== true) {
-                throw ValidationException::withMessages(['id' => json_encode($entry, JSON_THROW_ON_ERROR)]);
+                throw ValidationException::withMessages(['id' => $this->failure($entry)]);
             }
             $record = $this->entryContext($entry);
             if (($record['blueprint'] ?? null) !== $arguments['blueprint']) {
@@ -178,7 +178,7 @@ final class ContentWorkflowPrompt extends Prompt implements Completable
             return ['value' => data_get($result, 'data.fields.0.value'), 'source_site' => $record['site'], 'present' => true];
         }
         if (data_get($result, 'error.code') !== 'VALIDATION' || data_get($result, 'error.field') !== 'fields') {
-            throw ValidationException::withMessages(['field' => json_encode($result, JSON_THROW_ON_ERROR)]);
+            throw ValidationException::withMessages(['field' => $this->failure($result)]);
         }
         if (is_array($record['origin'] ?? null)) {
             $arguments['id'] = $record['origin']['id'];
@@ -205,6 +205,27 @@ final class ContentWorkflowPrompt extends Prompt implements Completable
         }
 
         return HandleCompletions::for($argument, $value, $context);
+    }
+
+    /**
+     * A router refusal as one plain sentence for the prompt error.
+     *
+     * The JSON-RPC error message is read by people and clients as text; the
+     * whole tool envelope JSON-encoded into it was unreadable.
+     *
+     * @param  array<string, mixed>  $result
+     */
+    private function failure(array $result): string
+    {
+        $message = data_get($result, 'error.message');
+        $message = is_string($message) && $message !== '' ? rtrim($message, '.') . '.' : 'The site data could not be read.';
+        $valid = data_get($result, 'error.valid_values');
+        if (is_array($valid) && $valid !== []) {
+            $message .= ' Valid values: ' . implode(', ', array_filter($valid, is_string(...))) . '.';
+        }
+        $hint = data_get($result, 'error.hint');
+
+        return is_string($hint) && $hint !== '' ? $message . ' ' . $hint : $message;
     }
 
     /**

@@ -9,6 +9,7 @@ use Cboxdk\StatamicMcp\Mcp\DataTransferObjects\ErrorCode;
 use Cboxdk\StatamicMcp\Mcp\Support\BlueprintLayout;
 use Cboxdk\StatamicMcp\Mcp\Support\FieldFormatSpec;
 use Cboxdk\StatamicMcp\Mcp\Support\FieldReferences;
+use Cboxdk\StatamicMcp\Mcp\Support\NamespaceBlueprints;
 use Cboxdk\StatamicMcp\Mcp\Tools\BaseRouter;
 use Cboxdk\StatamicMcp\Mcp\Tools\Concerns\ChecksResourceVersions;
 use Cboxdk\StatamicMcp\Mcp\Tools\Concerns\HandlesFieldsets;
@@ -670,7 +671,7 @@ class BlueprintsRouter extends BaseRouter
      * @param  string|null  $collectionHandle  Collection handle for collection blueprints
      * @param  string|null  $taxonomyHandle  Taxonomy handle for taxonomy blueprints
      */
-    private function findBlueprint(string $handle, ?string $namespace = null, ?string $collectionHandle = null, ?string $taxonomyHandle = null): ?BlueprintContract
+    private function findBlueprint(string $handle, ?string $namespace = null, ?string $collectionHandle = null, ?string $taxonomyHandle = null, bool $withDefault = true): ?BlueprintContract
     {
         if ($namespace === 'forms' || str_starts_with($namespace ?? '', 'forms.')) {
             return null;
@@ -679,7 +680,7 @@ class BlueprintsRouter extends BaseRouter
             // For collections, use the collection argument to build correct namespace
             if ($namespace === 'collections' && $collectionHandle) {
                 try {
-                    $blueprint = collect(Blueprint::in("collections.{$collectionHandle}")->all())->firstWhere('handle', $handle);
+                    $blueprint = collect(NamespaceBlueprints::in("collections.{$collectionHandle}", $withDefault))->firstWhere('handle', $handle);
                     if ($blueprint instanceof BlueprintContract) {
                         return $blueprint;
                     }
@@ -691,7 +692,7 @@ class BlueprintsRouter extends BaseRouter
             // For taxonomies, use the taxonomy argument to build correct namespace
             if ($namespace === 'taxonomies' && $taxonomyHandle) {
                 try {
-                    $blueprint = collect(Blueprint::in("taxonomies.{$taxonomyHandle}")->all())->firstWhere('handle', $handle);
+                    $blueprint = collect(NamespaceBlueprints::in("taxonomies.{$taxonomyHandle}", $withDefault))->firstWhere('handle', $handle);
                     if ($blueprint instanceof BlueprintContract) {
                         return $blueprint;
                     }
@@ -701,7 +702,7 @@ class BlueprintsRouter extends BaseRouter
             }
 
             // Try the exact namespace
-            $blueprint = collect(Blueprint::in($namespace)->all())->firstWhere('handle', $handle);
+            $blueprint = collect(NamespaceBlueprints::in($namespace, $withDefault))->firstWhere('handle', $handle);
 
             if ($blueprint instanceof BlueprintContract) {
 
@@ -977,7 +978,9 @@ class BlueprintsRouter extends BaseRouter
         // Find the blueprint
         $collectionHandle = isset($arguments['collection']) && is_string($arguments['collection']) ? $arguments['collection'] : null;
         $taxonomyHandle = isset($arguments['taxonomy']) && is_string($arguments['taxonomy']) ? $arguments['taxonomy'] : null;
-        $blueprint = $this->findBlueprint($handle, $namespace, $collectionHandle, $taxonomyHandle);
+        // Statamic's default blueprint for a collection without one has no
+        // stored record, so there is nothing to delete.
+        $blueprint = $this->findBlueprint($handle, $namespace, $collectionHandle, $taxonomyHandle, withDefault: false);
         if ($blueprint === null) {
             return $this->missingResource('Blueprint', $handle, candidates: $this->candidateBlueprintHandles($namespace, $collectionHandle, $taxonomyHandle), arguments: $arguments)->toArray();
         }
@@ -1175,14 +1178,14 @@ class BlueprintsRouter extends BaseRouter
             /** @var list<string> $collectionHandles */
             $collectionHandles = Collection::handles()->all();
             foreach ($collectionHandles as $collectionHandle) {
-                $blueprints = $blueprints->concat(Blueprint::in("collections.{$collectionHandle}")->all());
+                $blueprints = $blueprints->concat(NamespaceBlueprints::in("collections.{$collectionHandle}"));
             }
         }
         if (! $namespace || $namespace === 'taxonomies') {
             /** @var list<string> $taxonomyHandles */
             $taxonomyHandles = Taxonomy::handles()->all();
             foreach ($taxonomyHandles as $taxonomyHandle) {
-                $blueprints = $blueprints->concat(Blueprint::in("taxonomies.{$taxonomyHandle}")->all());
+                $blueprints = $blueprints->concat(NamespaceBlueprints::in("taxonomies.{$taxonomyHandle}"));
             }
         }
 
@@ -1216,11 +1219,11 @@ class BlueprintsRouter extends BaseRouter
         };
         $blueprints = $effectiveNamespace === null
             ? $this->collectAllBlueprints()
-            : collect(Blueprint::in($effectiveNamespace)->all());
+            : collect(NamespaceBlueprints::in($effectiveNamespace));
 
         $handles = [];
         foreach ($blueprints as $blueprint) {
-            if ($blueprint instanceof BlueprintContract && ($handle = $blueprint->handle()) !== null
+            if (($handle = $blueprint->handle()) !== null
                 && $this->findBlueprint($handle, $namespace, $collection, $taxonomy) !== null) {
                 $handles[] = $handle;
             }

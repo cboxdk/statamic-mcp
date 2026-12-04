@@ -176,4 +176,24 @@ class PromptsTest extends TestCase
         $this->assertSame(['collection_500'], $completion['values']);
         $this->assertFalse($completion['hasMore']);
     }
+
+    public function test_a_collection_on_statamics_default_blueprint_works_in_prompts_and_completions(): void
+    {
+        // A fresh site's collection has no saved blueprint: Statamic gives it
+        // its default one, named after the singular handle. Blueprint::in()
+        // alone found nothing, so the prompt failed with a JSON-encoded tool
+        // envelope as its error message and completion offered nothing.
+        Collection::make('default_pages')->save();
+
+        $this->mcpPrompt(new ContentWorkflowPrompt, [
+            'collection' => 'default_pages', 'blueprint' => 'default_page', 'task' => 'Write an about page',
+        ])->assertOk()->assertSee(['Write an about page', '"handle":"default_page"', '_format_spec']);
+
+        $completion = (new ContentWorkflowPrompt)->complete('blueprint', '', ['collection' => 'default_pages'])->toArray();
+        $this->assertSame(['default_page'], $completion['values']);
+
+        $this->mcpPrompt(new ContentWorkflowPrompt, [
+            'collection' => 'default_pages', 'blueprint' => 'nope', 'task' => 'Write',
+        ])->assertHasErrors(['Blueprint not found'])->assertDontSee(['"success"', '{"']);
+    }
 }
