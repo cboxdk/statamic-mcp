@@ -41,7 +41,7 @@ final class EntryResource extends Resource implements Completable, HasUriTemplat
         foreach (['collection', 'site', 'id'] as $key) {
             $value = $request->get($key);
             if (! is_string($value) || $value === '') {
-                return $this->refusal('The URI requires collection, site and id.', 'INVALID_URI');
+                $this->refuse('The URI requires collection, site and id.', 'INVALID_URI');
             }
             $arguments[$key] = rawurldecode($value);
         }

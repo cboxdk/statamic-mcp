@@ -10,6 +10,7 @@ use Cboxdk\StatamicMcp\Actions\Transport\RegisteredReadTool;
 use Cboxdk\StatamicMcp\Mcp\ExtraTools;
 use Cboxdk\StatamicMcp\Mcp\Methods\DiscoverSite;
 use Cboxdk\StatamicMcp\Mcp\Methods\ListPermittedTools;
+use Cboxdk\StatamicMcp\Mcp\Methods\ReadPermittedResource;
 use Cboxdk\StatamicMcp\Mcp\Prompts\ContentWorkflowPrompt;
 use Cboxdk\StatamicMcp\Mcp\Resources\BlueprintIndexResource;
 use Cboxdk\StatamicMcp\Mcp\Resources\BlueprintResource;
@@ -156,6 +157,8 @@ class StatamicMcpServer extends Server
         // tools/list shows only the tools this caller can use.
         $this->methods['tools/list'] = ListPermittedTools::class;
         $this->methods['server/discover'] = DiscoverSite::class;
+        // A refused or missing resource is a JSON-RPC error, not cached contents.
+        $this->methods['resources/read'] = ReadPermittedResource::class;
 
         $this->registeredReads = self::registeredReadTools();
         $this->tools = [...$this->tools, ...$this->registeredReads];

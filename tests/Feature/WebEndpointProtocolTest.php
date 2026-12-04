@@ -695,16 +695,31 @@ class WebEndpointProtocolTest extends TestCase
         $this->assertSame('private', $response->json('result.cacheScope'));
     }
 
-    public function test_a_refused_resource_read_is_not_a_500(): void
+    public function test_a_refused_resource_read_is_a_json_rpc_error_that_is_never_cached(): void
     {
-        // laravel/mcp's ReadResource is not Errable, so anything returned via
-        // Response::error() becomes -32603 and HTTP 500 — which a hosted client
-        // behind a proxy shows as a bare 502 with the message gone, making a
-        // permission refusal look identical to an outage (#55).
+        // A refusal used to be a successful read whose text was
+        // {"success":false}: the blueprint resource hinted it cacheable for
+        // 60 s and a client showed it to the model as the blueprint. It is
+        // -32602 now (the 2026-07-28 code for a missing resource), so HTTP 400
+        // with the reason intact rather than -32603/HTTP 500, which a proxy
+        // shows as a bare 502 (#55). An error carries no result to cache.
         $response = $this->rpc('resources/read', ['uri' => 'statamic://blueprints/collections/nope']);
 
-        $response->assertOk();
-        $this->assertStringContainsString('NOT_FOUND', (string) $response->getContent());
+        $response->assertStatus(400)
+            ->assertJsonPath('error.code', -32602)
+            ->assertJsonPath('error.data.code', 'NOT_FOUND')
+            ->assertJsonPath('error.data.uri', 'statamic://blueprints/collections/nope')
+            ->assertJsonMissingPath('result');
+        $this->assertStringContainsString('Blueprint not found', (string) $response->json('error.message'));
+        $this->assertStringNotContainsString('ttlMs', (string) $response->getContent());
+
+        config(['statamic.mcp.tools.blueprints.resources.read' => ['something-else']]);
+        $denied = $this->rpc('resources/read', ['uri' => 'statamic://blueprints/collections/page']);
+        $denied->assertStatus(400)
+            ->assertJsonPath('error.code', -32602)
+            ->assertJsonPath('error.data.code', 'PERMISSION_DENIED')
+            ->assertJsonMissingPath('result');
+        $this->assertStringContainsString('resource policy', (string) $denied->json('error.message'));
     }
 
     public function test_written_entries_link_to_authorized_resource_reads(): void
@@ -728,8 +743,8 @@ class WebEndpointProtocolTest extends TestCase
         $this->assertArrayNotHasKey('private_note', $data['data']['entry']['data']);
 
         config(['statamic.mcp.tools.entries.resources.read' => []]);
-        $denied = $this->rpc('resources/read', ['uri' => $link['uri']])->assertOk();
-        $this->assertFalse(json_decode($denied->json('result.contents.0.text'), true)['success']);
+        $denied = $this->rpc('resources/read', ['uri' => $link['uri']])->assertStatus(400);
+        $denied->assertJsonPath('error.code', -32602)->assertJsonMissingPath('result');
         $denied->assertDontSee('Linked entry');
         $user = User::make()->email('resource-write-only@example.test')->makeSuper();
         $user->save();
@@ -768,7 +783,8 @@ class WebEndpointProtocolTest extends TestCase
             $this->assertTrue(json_decode($response->json('result.contents.0.text'), true)['success'], $response->getContent());
         }
         config(['statamic.mcp.resources.enabled' => false]);
-        $this->rpc('resources/read', ['uri' => 'statamic://collections'])->assertOk()->assertDontSee('resource_public');
+        $this->rpc('resources/read', ['uri' => 'statamic://collections'])->assertStatus(400)
+            ->assertJsonPath('error.code', -32602)->assertDontSee('resource_public');
         $this->rpc('completion/complete', [
             'ref' => ['type' => 'ref/resource', 'uri' => 'statamic://forms/{form}'],
             'argument' => ['name' => 'form', 'value' => 'resource_'],
@@ -787,9 +803,9 @@ class WebEndpointProtocolTest extends TestCase
         $read = $this->rpc('resources/read', ['uri' => $uri])->assertOk();
         $this->assertTrue(json_decode($read->json('result.contents.0.text'), true)['success']);
         $this->rpc('resources/read', ['uri' => 'statamic://collections/news%252Bevents'])
-            ->assertOk()->assertDontSee('News and events');
+            ->assertStatus(400)->assertJsonPath('error.code', -32602)->assertDontSee('News and events');
         config(['statamic.mcp.tools.structures.resources.read' => ['other']]);
-        $this->rpc('resources/read', ['uri' => $uri])->assertOk()->assertDontSee('News and events');
+        $this->rpc('resources/read', ['uri' => $uri])->assertStatus(400)->assertDontSee('News and events');
     }
 
     public function test_a_mismatched_method_header_is_rejected(): void

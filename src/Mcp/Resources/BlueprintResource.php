@@ -85,19 +85,19 @@ class BlueprintResource extends Resource implements Completable, HasUriTemplate
         $handle = $request->get('handle');
 
         if (! is_string($namespace) || ! is_string($handle) || $namespace === '' || $handle === '') {
-            return $this->refusal('A blueprint URI must be statamic://blueprints/{namespace}/{handle}.', 'INVALID_URI');
+            $this->refuse('A blueprint URI must be statamic://blueprints/{namespace}/{handle}.', 'INVALID_URI');
         }
         $namespace = rawurldecode($namespace);
         $handle = rawurldecode($handle);
 
         if ($reason = $this->denyReason($handle)) {
-            return $this->refusal("Permission denied: {$reason}", 'PERMISSION_DENIED');
+            $this->refuse("Permission denied: {$reason}", 'PERMISSION_DENIED');
         }
 
         $blueprint = $this->findBlueprint($namespace, $handle);
 
         if ($blueprint === null) {
-            return $this->refusal("Blueprint not found: {$namespace}/{$handle}", 'NOT_FOUND');
+            $this->refuse("Blueprint not found: {$namespace}/{$handle}", 'NOT_FOUND');
         }
 
         return Response::json(app(ResourcePolicy::class)->filterFields('blueprints', [

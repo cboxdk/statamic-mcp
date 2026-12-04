@@ -8,6 +8,7 @@ use Cboxdk\StatamicMcp\Auth\TokenScope;
 use Cboxdk\StatamicMcp\Authorization\InstallationProfile;
 use Cboxdk\StatamicMcp\Authorization\McpAuthorizer;
 use Cboxdk\StatamicMcp\Authorization\McpCall;
+use Cboxdk\StatamicMcp\Mcp\Exceptions\ResourceReadRefused;
 use Cboxdk\StatamicMcp\Mcp\Tools\BaseRouter;
 use Cboxdk\StatamicMcp\Support\McpContext;
 use Laravel\Mcp\Response;
@@ -38,10 +39,19 @@ trait AuthorizesResourceAccess
     protected function readThroughRouter(BaseRouter $router, array $arguments): Response
     {
         if (! config('statamic.mcp.resources.enabled', true)) {
-            return $this->refusal('MCP resources are disabled', 'PERMISSION_DENIED');
+            $this->refuse('MCP resources are disabled', 'PERMISSION_DENIED');
         }
 
-        return Response::json($router->facet('read')->execute($arguments));
+        $result = $router->facet('read')->execute($arguments);
+
+        if (($result['success'] ?? null) === false) {
+            $error = is_array($result['error'] ?? null) ? $result['error'] : [];
+            $message = is_string($error['message'] ?? null) ? $error['message'] : 'The resource could not be read.';
+
+            throw new ResourceReadRefused($message, [...$error, 'code' => is_string($error['code'] ?? null) ? $error['code'] : 'INTERNAL_ERROR']);
+        }
+
+        return Response::json($result);
     }
 
     /**
@@ -95,21 +105,15 @@ trait AuthorizesResourceAccess
     }
 
     /**
-     * An expected refusal, shaped as a normal result rather than an error.
+     * Refuse the read with a JSON-RPC error rather than a result.
      *
-     * laravel/mcp's ReadResource is not Errable, so anything returned through
-     * Response::error() becomes JSON-RPC -32603 and HTTP 500 — which a hosted
-     * client behind a proxy shows as a bare 502 with the message gone, making
-     * "you lack permission" indistinguishable from an outage (#55). Tools avoid
-     * this by carrying their errors inside a normal result; resources now do
-     * the same, so the reason survives the round trip.
+     * A refusal returned as contents was a successful resources/read, cached
+     * and shown to the model as the resource. ReadPermittedResource turns this
+     * into -32602 with the reason in the message and `data.code`, never into
+     * the -32603/HTTP 500 that Response::error() would give (#55).
      */
-    protected function refusal(string $message, string $code): Response
+    protected function refuse(string $message, string $code): never
     {
-        return Response::json([
-            'success' => false,
-            'error' => $message,
-            'code' => $code,
-        ]);
+        throw new ResourceReadRefused($message, ['code' => $code]);
     }
 }

@@ -1182,6 +1182,12 @@ the `AuthorizesResourceAccess` concern: tool enablement, token scope, resource p
 and Statamic permissions. **Any new resource must use that concern** — without it the
 resource hands out data the equivalent tool call would refuse.
 
+A refused, malformed or missing read is **never contents**: the resource calls `refuse()` (or
+`readThroughRouter()` sees `success: false`) and throws `ResourceReadRefused`, which
+`Mcp\Methods\ReadPermittedResource` answers as JSON-RPC `-32602` with `data.code`
+(HTTP 400). A `{"success":false}` body was a successful, cacheable read; `Response::error()` is
+-32603/HTTP 500 (#55).
+
 Note: `ResourceLink` content is rejected inside a resource body (it is only valid in
 tool results), so resources that reference other resources emit plain URI strings.
 

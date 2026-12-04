@@ -58,18 +58,21 @@ class McpResourcesTest extends TestCase
             ->assertSee(['"handle":"article"', '"type":"markdown"']);
     }
 
-    public function test_reading_an_unknown_blueprint_reports_an_error_without_failing_the_call(): void
+    public function test_reading_an_unknown_blueprint_is_a_json_rpc_error_not_contents(): void
     {
-        // Deliberately not assertHasErrors(): laravel/mcp's ReadResource is not
-        // Errable, so an error response becomes -32603 and HTTP 500, which a
-        // hosted client behind a proxy renders as a bare 502 with the message
-        // gone (#55). The refusal travels as a normal result instead.
+        // -32602, as the 2026-07-28 spec requires for a missing resource: never
+        // a successful read carrying {"success":false} (cached and shown to the
+        // model as the blueprint), and never -32603, which is HTTP 500 and a
+        // bare 502 behind a proxy (#55).
         $this->mcpResource(
             BlueprintResource::class,
             ['namespace' => 'collections.' . self::COLLECTION, 'handle' => 'nope']
         )
-            ->assertOk()
-            ->assertSee(['"success":false', '"code":"NOT_FOUND"', 'Blueprint not found']);
+            ->assertErrorCode(-32602, [
+                'uri' => 'statamic://blueprints/collections.' . self::COLLECTION . '/nope',
+                'code' => 'NOT_FOUND',
+            ])
+            ->assertHasErrors(['Blueprint not found']);
     }
 
     public function test_resource_policy_hides_blueprints_from_the_index(): void
@@ -95,8 +98,9 @@ class McpResourcesTest extends TestCase
             BlueprintResource::class,
             ['namespace' => 'collections.' . self::COLLECTION, 'handle' => 'article']
         )
-            ->assertOk()
-            ->assertSee(['"success":false', '"code":"PERMISSION_DENIED"', 'resource policy']);
+            ->assertErrorCode(-32602)
+            ->assertHasErrors(['resource policy'])
+            ->assertDontSee('"handle":"title"');
     }
 
     public function test_blueprints_stay_readable_when_the_writable_tool_is_off(): void
@@ -122,8 +126,8 @@ class McpResourcesTest extends TestCase
         config(['statamic.mcp.resources.enabled' => false]);
 
         $this->mcpResource(BlueprintIndexResource::class)
-            ->assertOk()
-            ->assertSee(['"success":false', 'MCP resources are disabled']);
+            ->assertErrorCode(-32602)
+            ->assertHasErrors(['MCP resources are disabled']);
     }
 
     public function test_an_editor_without_configure_permissions_can_be_allowed_to_read(): void
@@ -134,8 +138,8 @@ class McpResourcesTest extends TestCase
         $this->actingInWebContext(super: false);
 
         $this->mcpResource(BlueprintIndexResource::class)
-            ->assertOk()
-            ->assertSee(['"success":false', 'Permission denied: Cannot get blueprints']);
+            ->assertErrorCode(-32602)
+            ->assertHasErrors(['Permission denied: Cannot get blueprints']);
 
         config(['statamic.mcp.resources.require_statamic_permission' => false]);
 

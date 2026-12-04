@@ -51,7 +51,7 @@ final class RecordResource extends Resource implements Completable, HasUriTempla
     {
         $handle = $request->get($this->kind);
         if (! is_string($handle) || $handle === '') {
-            return $this->refusal('The URI requires a resource handle.', 'INVALID_URI');
+            $this->refuse('The URI requires a resource handle.', 'INVALID_URI');
         }
         // UriTemplate captures are still percent-encoded; decode exactly once.
         $handle = rawurldecode($handle);
