@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Cboxdk\StatamicMcp\Tests\E2E;
 
 use Cboxdk\StatamicMcp\Auth\TokenService;
+use Cboxdk\StatamicMcp\Mcp\ExtraTools;
 use Cboxdk\StatamicMcp\Mcp\Servers\StatamicMcpServer;
 use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Cboxdk\StatamicMcp\Tests\Concerns\CreatesAuthenticatedUser;
+use Cboxdk\StatamicMcp\Tests\Fixtures\ExtraTools\SystemScopedExtraRouter;
 use Cboxdk\StatamicMcp\Tests\TestCase;
 use Inertia\Testing\AssertableInertia;
 use Statamic\Facades\Role;
@@ -113,6 +115,21 @@ class AdminDashboardTest extends TestCase
                 && collect($tools)->contains('statamic-entries-write')
                 && collect($tools)->contains('statamic-discover')
                 && ! collect($tools)->contains('statamic-entries')));
+    }
+
+    public function test_a_broken_extra_tool_does_not_take_the_admin_page_down(): void
+    {
+        ExtraTools::register(SystemScopedExtraRouter::class);
+        $this->app->bind(SystemScopedExtraRouter::class, fn () => throw new \RuntimeException('broken extra tool'));
+
+        try {
+            $this->actingAsAdmin()
+                ->get(cp_route('statamic-mcp.admin'))
+                ->assertOk()
+                ->assertInertia(fn (AssertableInertia $page) => $page->where('availableTools', fn ($tools) => collect($tools)->contains('statamic-entries-read')));
+        } finally {
+            ExtraTools::flush();
+        }
     }
 
     public function test_both_activity_panels_offer_every_status_audit_records_are_written_with(): void

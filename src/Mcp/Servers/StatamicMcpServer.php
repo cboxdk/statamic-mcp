@@ -323,7 +323,19 @@ class StatamicMcpServer extends Server
      */
     public static function presentedTools(): array
     {
-        return self::presented([...self::CORE_TOOLS, ...self::SEARCHABLE_TOOLS, ...array_keys(ExtraTools::all())]);
+        $tools = self::presented([...self::CORE_TOOLS, ...self::SEARCHABLE_TOOLS]);
+
+        // A third-party tool that cannot be built must not take the Control
+        // Panel pages that list tools down with it.
+        foreach (array_keys(ExtraTools::all()) as $class) {
+            try {
+                array_push($tools, ...self::presented([$class]));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $tools;
     }
 
     /**

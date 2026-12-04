@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Cboxdk\StatamicMcp\Http\Controllers\CP;
 
+use Cboxdk\StatamicMcp\Actions\ActionDefinition;
+use Cboxdk\StatamicMcp\Actions\CapabilityRegistry;
 use Cboxdk\StatamicMcp\Approvals\Approvals;
 use Cboxdk\StatamicMcp\Auth\ScopeAvailability;
 use Cboxdk\StatamicMcp\Auth\TokenService;
@@ -95,11 +97,12 @@ class DashboardController extends CpController
         })->values()->all();
 
         // The activity tool filter offers the names calls are recorded under:
-        // each router facet (statamic-entries-read, statamic-entries-write).
-        $toolNames = array_values(array_unique(array_map(
-            fn (Tool $tool): string => $tool->name(),
-            StatamicMcpServer::presentedTools(),
-        )));
+        // each router facet (statamic-entries-read, statamic-entries-write) and
+        // each registered action (package/name).
+        $toolNames = array_values(array_unique([
+            ...array_map(fn (Tool $tool): string => $tool->name(), StatamicMcpServer::presentedTools()),
+            ...array_map(fn (ActionDefinition $action): string => $action->id(), array_values(app(CapabilityRegistry::class)->definitions())),
+        ]));
 
         return Inertia::render('statamic-mcp::McpAdminPage', [
             'allTokens' => $allTokens->map(fn (McpTokenData $token): array => $this->serializeToken($token, true))->values()->all(),
