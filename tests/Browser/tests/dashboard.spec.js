@@ -318,13 +318,14 @@ test('approval cancellation sends no decision and network failure remains visibl
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Could not confirm your identity');
     expect(decisions).toBe(0);
-    // Reject is permanent: it asks first, and cancelling sends nothing.
+    // Reject is permanent: it asks first in the card, and cancelling sends nothing.
     const card = page.locator('[data-approval="browser-approval"]');
-    const confirmation = page.getByRole('dialog', { name: 'Reject this call?' });
+    const confirmation = card.getByRole('group', { name: 'Reject this call?' });
     await card.getByRole('button', { name: 'Reject', exact: true }).click();
-    await expect(confirmation).toContainText('Delete the draft page');
+    await expect(confirmation).toContainText('cannot be undone');
+    await expect(card.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(confirmation).not.toBeVisible();
+    await expect(confirmation).toHaveCount(0);
     expect(decisions).toBe(0);
     await card.getByRole('button', { name: 'Reject', exact: true }).click();
     await confirmation.getByRole('button', { name: 'Reject', exact: true }).click();

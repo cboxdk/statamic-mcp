@@ -68,7 +68,7 @@ return [
     'approve' => 'Approve',
     'reject' => 'Reject',
     'reject_confirm_title' => 'Reject this call?',
-    'reject_confirm_body' => "The agent's call will not run: :description. A rejection cannot be undone; the agent has to ask again.",
+    'reject_confirm_hint' => 'A rejection cannot be undone; the agent has to ask again.',
     'approvals_title' => 'MCP Approvals',
     'approvals_help' => 'An AI assistant connected as you asked to do these things. Each runs once, only if you approve it, and only if you are still allowed to do it yourself. Approving asks you to confirm it is you.',
     'notification_heading' => 'Get a notification when an assistant asks',

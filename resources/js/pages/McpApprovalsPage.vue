@@ -57,23 +57,22 @@
                         <pre class="mt-2 max-h-64 overflow-auto rounded-md bg-gray-50 p-3 font-mono text-xs dark:bg-gray-850">{{ JSON.stringify(item.preview.arguments, null, 2) }}</pre>
                     </details>
                 </div>
-                <div class="flex shrink-0 gap-2">
-                    <ui-button :text="__('statamic-mcp::cp.reject')" variant="ghost" :disabled="!!busy" @click="rejecting = item" />
+                <div v-if="rejecting === item.id" role="group" :aria-label="__('statamic-mcp::cp.reject_confirm_title')" class="flex shrink-0 flex-col items-end gap-2">
+                    <span class="text-sm font-medium">{{ __('statamic-mcp::cp.reject_confirm_title') }}</span>
+                    <span class="max-w-64 text-right text-xs text-gray-500 dark:text-gray-400">{{ __('statamic-mcp::cp.reject_confirm_hint') }}</span>
+                    <div class="flex gap-2">
+                        <ui-button :text="__('statamic-mcp::cp.cancel')" variant="ghost" @click="rejecting = null" />
+                        <ui-button :text="__('statamic-mcp::cp.reject')" variant="danger" :disabled="!!busy" @click="confirmReject(item)" />
+                    </div>
+                </div>
+                <div v-else class="flex shrink-0 gap-2">
+                    <ui-button :text="__('statamic-mcp::cp.reject')" variant="ghost" :disabled="!!busy" @click="rejecting = item.id" />
                     <ui-button :text="__('statamic-mcp::cp.approve')" variant="primary" :disabled="!!busy" @click="decide(item, 'approve')" />
                 </div>
             </div>
         </ui-card>
     </div>
 
-    <ui-confirmation-modal
-        :open="!!rejecting"
-        :title="__('statamic-mcp::cp.reject_confirm_title')"
-        :body-text="__('statamic-mcp::cp.reject_confirm_body', { description: rejecting?.preview.description ?? '' })"
-        :button-text="__('statamic-mcp::cp.reject')"
-        danger
-        @update:open="(open) => { if (!open) rejecting = null; }"
-        @confirm="confirmReject"
-    />
 </template>
 
 <script setup>
@@ -143,13 +142,13 @@ async function enablePush() {
 
 const items = ref([...props.approvals]);
 const busy = ref(null);
-// Rejecting is permanent and sits next to Approve, so it asks first.
+// Rejecting is permanent and sits next to Approve, so it asks first, in the
+// card itself: a dialog reopened during its exit transition dismissed itself.
 const rejecting = ref(null);
 
-function confirmReject() {
-    const item = rejecting.value;
+function confirmReject(item) {
     rejecting.value = null;
-    if (item) decide(item, 'reject');
+    decide(item, 'reject');
 }
 const error = ref(null);
 

@@ -68,7 +68,7 @@ return [
     'approve' => 'Godkend',
     'reject' => 'Afvis',
     'reject_confirm_title' => 'Afvis dette kald?',
-    'reject_confirm_body' => 'Agentens kald bliver ikke udført: :description. En afvisning kan ikke fortrydes; agenten må spørge igen.',
+    'reject_confirm_hint' => 'En afvisning kan ikke fortrydes; agenten må spørge igen.',
     'approvals_title' => 'MCP-godkendelser',
     'approvals_help' => 'En AI-assistent, der er forbundet som dig, har bedt om at udføre disse handlinger. Hver handling udføres én gang, kun hvis du godkender den, og kun hvis du stadig selv har tilladelse til den. Ved godkendelse skal du bekræfte din identitet.',
     'notification_heading' => 'Få besked, når en assistent spørger',
