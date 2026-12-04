@@ -672,7 +672,7 @@ class InstallCommand extends Command
     protected function configureClaudeCodeModern(string $projectPath): bool
     {
         // One registration, not a second `claude mcp add` after writing the file.
-        return $this->writeClientConfig($projectPath . '/.mcp.json', $projectPath);
+        return $this->writeClientConfig($projectPath . '/.mcp.json', $projectPath) === 'written';
     }
 
     protected function configureCursor(string $projectPath): bool
@@ -694,7 +694,7 @@ class InstallCommand extends Command
 
             return false;
         }
-        if (! $this->writeClientConfig($projectPath . '/.cursor/mcp.json', $projectPath)) {
+        if ($this->writeClientConfig($projectPath . '/.cursor/mcp.json', $projectPath) === 'failed') {
             return false;
         }
         $block = $start . "\n" . $this->getCursorRulesContent($projectPath) . "\n" . $end;
@@ -713,30 +713,85 @@ class InstallCommand extends Command
         return false;
     }
 
-    private function writeClientConfig(string $path, string $projectPath): bool
+    /**
+     * Adds or updates the stdio entry named statamic. An existing entry keeps
+     * everything but its command, args and stdio profile (extra env such as
+     * STATAMIC_MCP_STDIO_TOKEN stays); an HTTP entry (url) is left alone. The
+     * first version of the file is kept as a .pre-mcp-v4 backup, and the new
+     * one replaces it atomically.
+     *
+     * @return 'written'|'unchanged'|'failed'
+     */
+    private function writeClientConfig(string $path, string $projectPath): string
     {
         try {
-            $config = File::exists($path) ? json_decode(File::get($path), flags: JSON_THROW_ON_ERROR) : new \stdClass;
-            if (! $config instanceof \stdClass || (property_exists($config, 'mcpServers') && ! $config->mcpServers instanceof \stdClass)) {
+            $before = File::exists($path) ? File::get($path) : null;
+            $config = $before !== null ? json_decode($before, flags: JSON_THROW_ON_ERROR) : new \stdClass;
+            if (! $config instanceof \stdClass || (property_exists($config, 'mcpServers') && ! $config->mcpServers instanceof \stdClass)
+                || (isset($config->mcpServers->statamic) && ! $config->mcpServers->statamic instanceof \stdClass)
+                || (isset($config->mcpServers->statamic->env) && ! $config->mcpServers->statamic->env instanceof \stdClass && $config->mcpServers->statamic->env !== [])) {
                 throw new \UnexpectedValueException;
             }
         } catch (\JsonException|\UnexpectedValueException) {
             $this->warn("Invalid JSON object in {$path}. It was not changed.");
 
-            return false;
+            return 'failed';
         }
-        if (isset($config->mcpServers->statamic) && ! $this->option('force')
-            && ! $this->confirm("Statamic MCP configuration exists in {$path}. Update it?")) {
-            return false;
+        $entry = $config->mcpServers->statamic ?? null;
+        if ($entry instanceof \stdClass && property_exists($entry, 'url')) {
+            $this->line("ℹ️  The statamic server in {$path} connects over HTTP (url); it was left unchanged.");
+
+            return 'unchanged';
+        }
+        if ($entry !== null && ! $this->option('force')
+            && ! $this->confirm("Statamic MCP configuration exists in {$path}. Update its command and stdio profile?")) {
+            return 'unchanged';
         }
         $config->mcpServers ??= new \stdClass;
-        $config->mcpServers->statamic = ['command' => 'php',
-            'args' => [$projectPath . '/artisan', 'mcp:start', 'statamic'],
-            'env' => ['STATAMIC_MCP_STDIO_PROFILE' => $this->stdioProfile]];
-        File::ensureDirectoryExists(dirname($path));
-        File::put($path, json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+        $entry ??= new \stdClass;
+        $entry->command = 'php';
+        $entry->args = [$projectPath . '/artisan', 'mcp:start', 'statamic'];
+        $entry->env = isset($entry->env) && $entry->env instanceof \stdClass ? $entry->env : new \stdClass;
+        $entry->env->STATAMIC_MCP_STDIO_PROFILE = $this->stdioProfile;
+        $config->mcpServers->statamic = $entry;
+        $after = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+        if ($after === $before) {
+            return 'unchanged';
+        }
 
-        return true;
+        $temporary = null;
+        try {
+            if ($before !== null && ! File::exists($path . '.pre-mcp-v4')) {
+                // Exclusive: an earlier backup holds the oldest original and is never replaced.
+                $backup = fopen($path . '.pre-mcp-v4', 'x');
+                if ($backup === false) {
+                    throw new \RuntimeException;
+                }
+                try {
+                    if (! chmod($path . '.pre-mcp-v4', 0600) || fwrite($backup, $before) !== strlen($before) || ! fflush($backup)) {
+                        throw new \RuntimeException;
+                    }
+                } finally {
+                    fclose($backup);
+                }
+            }
+            File::ensureDirectoryExists(dirname($path));
+            $target = realpath($path) ?: $path;
+            $temporary = tempnam(dirname($target), basename($target));
+            $mode = $before !== null ? fileperms($target) & 0777 : 0666 & ~umask();
+            if ($temporary === false || ! chmod($temporary, $mode) || file_put_contents($temporary, $after) !== strlen($after) || ! rename($temporary, $target)) {
+                throw new \RuntimeException;
+            }
+        } catch (\Throwable) {
+            if (is_string($temporary)) {
+                @unlink($temporary);
+            }
+            $this->warn("{$path} could not be written safely. It was not changed; check permissions and any .pre-mcp-v4 backup.");
+
+            return 'failed';
+        }
+
+        return 'written';
     }
 
     protected function createMcpGuidelines()

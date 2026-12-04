@@ -239,3 +239,40 @@ it('forces migrate on an upgrade without overwriting configuration, and only wit
 
     expect($migrate->forced)->toBe([true, false]);
 });
+
+it('merges into an existing stdio entry, keeps its extra env and backs up the original', function () {
+    installWithDetectedClients();
+    $before = json_encode(['mcpServers' => ['statamic' => [
+        'type' => 'stdio', 'command' => 'php', 'args' => ['artisan', 'mcp:start', 'statamic'],
+        'env' => ['APP_ENV' => 'local', 'STATAMIC_MCP_STDIO_TOKEN' => 'secret-token'],
+    ]]], JSON_PRETTY_PRINT);
+    File::put(base_path('.mcp.json'), $before);
+    chmod(base_path('.mcp.json'), 0644);
+
+    $this->artisan('mcp:statamic:install', ['--profile' => 'editor', '--skip-migrations' => true, '--force' => true])->assertExitCode(0);
+
+    $entry = json_decode(File::get(base_path('.mcp.json')), true, flags: JSON_THROW_ON_ERROR)['mcpServers']['statamic'];
+    expect($entry)->toBe(['type' => 'stdio', 'command' => 'php', 'args' => [base_path('artisan'), 'mcp:start', 'statamic'],
+        'env' => ['APP_ENV' => 'local', 'STATAMIC_MCP_STDIO_TOKEN' => 'secret-token', 'STATAMIC_MCP_STDIO_PROFILE' => 'editor']])
+        ->and(File::get(base_path('.mcp.json.pre-mcp-v4')))->toBe($before)
+        ->and(fileperms(base_path('.mcp.json.pre-mcp-v4')) & 0777)->toBe(0600)
+        ->and(fileperms(base_path('.mcp.json')) & 0777)->toBe(0644);
+
+    // A later run keeps the first backup instead of replacing it.
+    $this->artisan('mcp:statamic:install', ['--profile' => 'read_only', '--skip-migrations' => true, '--force' => true])->assertExitCode(0);
+    expect(File::get(base_path('.mcp.json.pre-mcp-v4')))->toBe($before)
+        ->and(json_decode(File::get(base_path('.mcp.json')), true)['mcpServers']['statamic']['env']['STATAMIC_MCP_STDIO_PROFILE'])->toBe('read_only');
+});
+
+it('leaves an HTTP statamic entry alone and says so', function () {
+    installWithDetectedClients();
+    $before = '{"mcpServers":{"statamic":{"url":"https://site.example/mcp/statamic","headers":{"Authorization":"Bearer abc"}}}}';
+    File::put(base_path('.mcp.json'), $before);
+
+    $this->artisan('mcp:statamic:install', ['--profile' => 'read_only', '--skip-migrations' => true, '--force' => true])
+        ->expectsOutputToContain('connects over HTTP (url); it was left unchanged')
+        ->assertExitCode(0);
+
+    expect(File::get(base_path('.mcp.json')))->toBe($before)
+        ->and(File::exists(base_path('.mcp.json.pre-mcp-v4')))->toBeFalse();
+});
