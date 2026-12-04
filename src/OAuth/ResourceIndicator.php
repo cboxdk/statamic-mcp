@@ -39,8 +39,16 @@ final class ResourceIndicator
     {
         // Local driver callers may use non-OAuth grants. HTTP always supplies
         // a resource; an OAuth-bound grant cannot be exchanged without one.
-        if ($grant?->resource !== $resource) {
-            throw new OAuthException('invalid_target', __('statamic-mcp::messages.oauth.audience_mismatch'));
+        if ($grant?->resource === $resource) {
+            return;
         }
+        // A v3 grant was never bound to an audience. invalid_target reads as
+        // "fix the resource parameter", which a client cannot do; MCP client
+        // SDKs restart authorization on invalid_grant, which is the way out.
+        if ($grant?->resource === null) {
+            throw new OAuthException('invalid_grant', __('statamic-mcp::messages.oauth.unbound_grant'));
+        }
+
+        throw new OAuthException('invalid_target', __('statamic-mcp::messages.oauth.audience_mismatch'));
     }
 }

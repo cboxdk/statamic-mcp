@@ -52,6 +52,7 @@ return [
         'error_help' => 'Luk dette vindue, og prøv at oprette forbindelse igen fra appen. Kontakt appens udvikler, hvis problemet fortsætter.',
         'invalid_resource' => 'Parameteren resource skal angive dette MCP-endpoint.',
         'audience_mismatch' => 'Ressourcen svarer ikke til den godkendte adgang. Godkend dette endpoint igen.',
+        'unbound_grant' => 'Denne adgang blev givet, før adgange blev bundet til et endpoint. Godkend dette endpoint igen.',
         'missing_consent' => 'Samtykkegrundlaget mangler eller er ugyldigt.',
         'invalid_consent' => 'Ugyldigt samtykkegrundlag.',
         'expired_consent' => 'Samtykket er udløbet eller svarer ikke til denne anmodning.',

@@ -52,6 +52,26 @@ trait OAuthDriverContractTests
         }
     }
 
+    public function test_a_grant_without_an_audience_asks_for_authorization_again(): void
+    {
+        // A v3 grant has no audience binding. invalid_target would tell the
+        // client to fix its resource parameter, which it cannot; MCP client
+        // SDKs restart authorization on invalid_grant.
+        $driver = $this->createDriver();
+        $client = $driver->registerClient('Legacy', ['https://example.com/callback']);
+        $resource = 'https://cms.example.com/mcp/statamic';
+        foreach ([null, new CapabilitySnapshot([])] as $legacy) {
+            $refresh = $driver->createRefreshToken('user-1', $client->clientId, ['entries:read'], $legacy);
+            try {
+                $driver->exchangeRefreshToken($refresh, $client->clientId, $resource);
+                $this->fail('A grant without an audience must not be refreshed for one.');
+            } catch (OAuthException $error) {
+                $this->assertSame('invalid_grant', $error->errorCode);
+                $this->assertStringContainsString('Authorize this endpoint again', $error->getMessage());
+            }
+        }
+    }
+
     public function test_consent_snapshot_survives_code_exchange_and_every_refresh_rotation(): void
     {
         $driver = $this->createDriver();

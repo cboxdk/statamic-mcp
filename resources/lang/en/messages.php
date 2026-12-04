@@ -52,6 +52,7 @@ return [
         'error_help' => "Close this window and try connecting again from the app. If it keeps happening, tell the app's developer.",
         'invalid_resource' => 'The resource parameter must identify this MCP endpoint.',
         'audience_mismatch' => 'The resource does not match the authorized grant. Authorize this endpoint again.',
+        'unbound_grant' => 'This grant was issued before grants were bound to an endpoint. Authorize this endpoint again.',
         'missing_consent' => 'Missing or invalid consent offer.',
         'invalid_consent' => 'Invalid consent offer.',
         'expired_consent' => 'Consent has expired or does not match this request.',
