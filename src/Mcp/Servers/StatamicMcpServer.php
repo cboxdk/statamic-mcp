@@ -423,11 +423,6 @@ class StatamicMcpServer extends Server
             });
         }
 
-        // Suppress common PHP startup warnings
-        if (function_exists('opcache_get_status')) {
-            @opcache_get_status(false);
-        }
-
         // Suppress Laravel deprecation warnings that might write to stdout
         if (class_exists('Illuminate\Support\Facades\Log')) {
             try {
