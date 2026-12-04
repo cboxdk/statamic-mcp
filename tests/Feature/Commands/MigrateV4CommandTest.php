@@ -30,6 +30,13 @@ function v3Token(string $name, array $scopes, ?string $client = null, string $ow
     return app(TokenStore::class)->create($owner, $name, hash('sha256', $name . random_bytes(8)), $scopes, null, $client, $client === null ? null : 'Client')->id;
 }
 
+/** An OAuth access token issued by v4: bound to this endpoint. */
+function v4OAuthToken(string $name, array $scopes, string $client, string $owner = 'owner-1'): string
+{
+    return app(TokenStore::class)->create($owner, $name, hash('sha256', $name . random_bytes(8)), $scopes, null, $client, 'Client',
+        new CapabilitySnapshot([], resource: 'http://localhost/mcp/statamic'))->id;
+}
+
 /** @return array<string, list<string>|null> scopes per token id, null when revoked */
 function scopesOf(array $ids): array
 {
@@ -204,14 +211,14 @@ it('ends an OAuth grant carrying a replaced scope, refresh token included', func
     $id = v3Token('Client (OAuth)', ['entries:read', 'system:write'], $client->clientId);
     $refresh = $oauth->createRefreshToken('owner-1', $client->clientId, ['entries:read', 'system:write']);
     $other = $oauth->registerClient('Other', ['https://other.example/callback']);
-    v3Token('Other (OAuth)', ['entries:read'], $other->clientId);
-    $untouched = $oauth->createRefreshToken('owner-1', $other->clientId, ['entries:read']);
+    v4OAuthToken('Other (OAuth)', ['entries:read'], $other->clientId);
+    $untouched = $oauth->createRefreshToken('owner-1', $other->clientId, ['entries:read'], new CapabilitySnapshot([], resource: 'http://localhost/mcp/statamic'));
 
     [$code] = migrateV4(['--apply' => true]);
 
     expect($code)->toBe(0)->and(app(TokenStore::class)->find($id))->toBeNull()
         ->and(fn () => $oauth->exchangeRefreshToken($refresh, $client->clientId))->toThrow(OAuthException::class, 'Refresh token not found')
-        ->and($oauth->exchangeRefreshToken($untouched, $other->clientId)->scopes)->toBe(['entries:read']);
+        ->and($oauth->exchangeRefreshToken($untouched, $other->clientId, 'http://localhost/mcp/statamic')->scopes)->toBe(['entries:read']);
 });
 
 it('drops the content umbrellas, which never granted anything, without ending an OAuth grant', function () {
@@ -220,7 +227,7 @@ it('drops the content umbrellas, which never granted anything, without ending an
     $ids = [
         'mixed' => v3Token('Mixed', ['content:read', 'entries:read', 'content:write']),
         'only' => v3Token('Only content', ['content:read']),
-        'oauth' => v3Token('Client (OAuth)', ['content:read', 'entries:read'], $client->clientId),
+        'oauth' => v4OAuthToken('Client (OAuth)', ['content:read', 'entries:read'], $client->clientId),
     ];
     $refresh = $oauth->createRefreshToken('owner-1', $client->clientId, ['content:read', 'entries:read'], new CapabilitySnapshot([], resource: 'http://localhost/mcp/statamic'));
 
@@ -254,6 +261,44 @@ it('revokes before a downgrade only the tokens v3 would let publish or delete', 
         ->and(scopesOf($ids)['publisher'])->not->toBeNull()
         ->and(scopesOf($ids)['admin'])->not->toBeNull()
         ->and(json_decode(File::get($report['journal']), true)['mode'])->toBe('rollback');
+});
+
+it('revokes every unbound v3 OAuth grant, which v4 refuses, and leaves bound ones alone', function () {
+    $oauth = app(OAuthDriver::class);
+    $legacy = $oauth->registerClient('Legacy', ['https://legacy.example/callback']);
+    $current = $oauth->registerClient('Current', ['https://current.example/callback']);
+    $legacyId = v3Token('Legacy (OAuth)', ['entries:read'], $legacy->clientId);
+    $legacyRefresh = $oauth->createRefreshToken('owner-1', $legacy->clientId, ['entries:read']);
+    $currentId = v4OAuthToken('Current (OAuth)', ['entries:read'], $current->clientId);
+
+    [, $plan] = migrateV4();
+    expect(array_column($plan['steps'], 'action', 'name'))->toBe(['Legacy (OAuth)' => 'revoke'])
+        ->and($plan['steps'][0]['reason'])->toContain('authorize the client again');
+
+    [$code] = migrateV4(['--apply' => true]);
+    expect($code)->toBe(0)
+        ->and(app(TokenStore::class)->find($legacyId))->toBeNull()
+        ->and(fn () => $oauth->exchangeRefreshToken($legacyRefresh, $legacy->clientId))->toThrow(OAuthException::class, 'Refresh token not found')
+        ->and(app(TokenStore::class)->find($currentId))->not->toBeNull();
+});
+
+it('does not end a grant the user approved again between planning and applying', function () {
+    $oauth = app(OAuthDriver::class);
+    $client = $oauth->registerClient('Client', ['https://client.example/callback']);
+    v3Token('Client (OAuth)', ['entries:read'], $client->clientId);
+    $migration = app(V4TokenMigration::class);
+    $steps = $migration->plan(V4TokenMigration::UPGRADE);
+
+    // Re-consent: v4 issuance replaces the client's tokens with a bound one.
+    app(TokenService::class)->revokeOAuthTokens('owner-1', $client->clientId, endGrant: false);
+    $fresh = v4OAuthToken('Client (OAuth)', ['entries:read'], $client->clientId);
+    $refresh = $oauth->createRefreshToken('owner-1', $client->clientId, ['entries:read'], new CapabilitySnapshot([], resource: 'http://localhost/mcp/statamic'));
+    $result = $migration->apply(V4TokenMigration::UPGRADE, $steps);
+
+    expect($result['error'])->toContain('changed since planning')->and($result['applied'])->toBe(0)
+        ->and(app(TokenStore::class)->find($fresh))->not->toBeNull()
+        ->and($oauth->exchangeRefreshToken($refresh, $client->clientId, 'http://localhost/mcp/statamic')->scopes)->toBe(['entries:read'])
+        ->and($migration->plan(V4TokenMigration::UPGRADE))->toBe([]);
 });
 
 it('changes nothing when the journal cannot be written', function () {

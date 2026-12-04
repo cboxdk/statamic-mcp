@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Cboxdk\StatamicMcp\Actions\CapabilitySnapshot;
 use Cboxdk\StatamicMcp\Actions\Operations\DatabaseOperationStore;
 use Cboxdk\StatamicMcp\Contracts\TokenStore;
 use Cboxdk\StatamicMcp\OAuth\Drivers\DatabaseOAuthDriver;
@@ -145,6 +146,18 @@ it('counts tokens that outlive the lifetime cap and tokens carrying a retired co
 
     config(['statamic.mcp.security.max_token_lifetime_days' => null]);
     expect(collect(mcpDoctorReport()['checks'])->keyBy('id'))->not->toHaveKey('tokens.lifetime_cap');
+});
+
+it('counts v3 OAuth tokens without a resource binding, which v4 refuses', function () {
+    $store = app(TokenStore::class);
+    $store->create('u1', 'Legacy (OAuth)', hash('sha256', 'a'), ['entries:read'], null, 'client-1', 'Client');
+    $store->create('u1', 'Current (OAuth)', hash('sha256', 'b'), ['entries:read'], null, 'client-2', 'Client',
+        new CapabilitySnapshot([], resource: 'http://localhost/mcp/statamic'));
+
+    $check = collect(mcpDoctorReport()['checks'])->keyBy('id')['migration.unbound_oauth'];
+    expect($check['status'])->toBe('warn')
+        ->and($check['message'])->toStartWith('1 OAuth token(s)')->toContain('authorize the client again')
+        ->not->toContain('next refresh');
 });
 
 it('warns when approvals are on but Statamic elevated sessions are off', function () {

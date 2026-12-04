@@ -17,11 +17,13 @@ use Illuminate\Support\Str;
  * so nobody gains access they were not approved for.
  *
  * Upgrade: a v3 `*` is refused by v4, and an OAuth grant carrying `*` or a
- * replaced admin `:write` must be approved again, so those are revoked. A
+ * replaced admin `:write` must be approved again, so those are revoked. So
+ * is every OAuth access token without a resource binding: v3 never bound
+ * one, and v4 refuses an unbound OAuth token on its first request. A
  * personal token keeps its live scopes and loses the replaced ones, which
  * also stops a later downgrade from reviving them. The `content:*`
  * umbrellas never granted anything and are dropped from personal tokens;
- * an OAuth client's next refresh drops them from its grant.
+ * a bound (v4) OAuth client's next refresh drops them from its grant.
  *
  * Rollback: v3 lets `{entries,terms,assets}:write` publish and delete, so a
  * token v4 narrowed would grow under v3. Those are revoked before the
@@ -109,11 +111,11 @@ final class V4TokenMigration
         $error = null;
         foreach ($changing as $step) {
             try {
-                $this->applyStep($step);
+                $this->applyStep($mode, $step);
                 $record['applied'][] = $step['token_id'];
             } catch (\Throwable) {
                 // Details may carry storage credentials; the journal names the token instead.
-                $error = "Token {$step['token_id']} could not be changed; nothing after it was attempted. Fix the store and run the command again.";
+                $error = "Token {$step['token_id']} could not be changed, either because the store failed or because it changed since planning (for example the client was authorized again); nothing after it was attempted. Run the command again to plan what is left.";
                 break;
             }
         }
@@ -128,12 +130,16 @@ final class V4TokenMigration
     /** @return Step|null */
     private function upgradeStep(McpTokenData $token): ?array
     {
+        $before = array_values($token->scopes);
+        if ($token->oauthClientId !== null && $token->capabilities?->resource === null) {
+            return $this->step($token, 'revoke', $before, null, 'v3 OAuth grant without a resource binding, which v4 refuses; the user must authorize the client again');
+        }
+
         $changes = TokenScope::v3Changes($token->scopes);
         if ($changes === []) {
             return null;
         }
 
-        $before = array_values($token->scopes);
         if (isset($changes['full_access'])) {
             return $this->step($token, 'revoke', $before, null, 'v3 full access (*) is refused; the owner creates a new token or authorizes the client again');
         }
@@ -205,11 +211,23 @@ final class V4TokenMigration
         ];
     }
 
-    /** @param  Step  $step */
-    private function applyStep(array $step): void
+    /**
+     * @param  self::UPGRADE|self::ROLLBACK  $mode
+     * @param  Step  $step
+     */
+    private function applyStep(string $mode, array $step): void
     {
         if ($step['action'] === 'revoke' && $step['oauth_client_id'] !== null) {
-            app(OAuthMutationLock::class)->run(function () use ($step): void {
+            app(OAuthMutationLock::class)->run(function () use ($mode, $step): void {
+                // Issuance takes this lock too. A token for this client that this
+                // mode would not revoke means the user authorized it again since
+                // planning; revoking by client would end that new grant.
+                foreach ($this->tokens->listForUser($step['owner']) as $token) {
+                    $current = $mode === self::ROLLBACK ? $this->rollbackStep($token) : $this->upgradeStep($token);
+                    if ($token->oauthClientId === $step['oauth_client_id'] && ($current['action'] ?? null) !== 'revoke') {
+                        throw new \RuntimeException('The client was authorized again since planning.');
+                    }
+                }
                 $this->oauth->revokeGrantsForClient($step['owner'], $step['oauth_client_id']);
                 $this->tokenService->revokeOAuthTokens($step['owner'], $step['oauth_client_id']);
             });

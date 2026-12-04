@@ -137,7 +137,11 @@ final class DoctorCommand extends Command
             $counts = ['full_access' => 0, 'replaced' => 0, 'inert' => 0, 'publish_delete' => 0];
             $maxExpiry = TokenService::maxExpiry();
             $overCap = 0;
+            $unbound = 0;
             foreach (app(TokenStore::class)->listAll() as $token) {
+                if ($token->oauthClientId !== null && $token->capabilities?->resource === null) {
+                    $unbound++;
+                }
                 foreach (array_keys(TokenScope::v3Changes($token->scopes)) as $change) {
                     $counts[$change]++;
                 }
@@ -159,7 +163,10 @@ final class DoctorCommand extends Command
                 : "{$replaced} token(s) carry structures:write, blueprints:write, users:write or system:write, which v4 replaced with :admin scopes. Run php artisan mcp:migrate-v4 to review them.");
             $add('migration.inert_scopes', $counts['inert'] === 0 ? 'pass' : 'warn', $counts['inert'] === 0
                 ? 'No token carries content:read or content:write.'
-                : "{$counts['inert']} token(s) carry content:read or content:write, which never granted anything. php artisan mcp:migrate-v4 --apply drops them from personal tokens; an OAuth client's next refresh drops them from its grant.");
+                : "{$counts['inert']} token(s) carry content:read or content:write, which never granted anything. php artisan mcp:migrate-v4 --apply drops them from personal tokens.");
+            $add('migration.unbound_oauth', $unbound === 0 ? 'pass' : 'warn', $unbound === 0
+                ? 'Every OAuth token is bound to this MCP endpoint.'
+                : "{$unbound} OAuth token(s) were issued by v3 without a resource binding, which v4 refuses on the first request: those users must authorize the client again. php artisan mcp:migrate-v4 --apply revokes them with their refresh tokens.");
             $add('migration.publish_delete', $narrowed === 0 ? 'pass' : 'warn', $narrowed === 0
                 ? 'No write token lost publish or delete access in v4.'
                 : "{$narrowed} token(s) can still edit but no longer publish or delete: v4 grants those through entries:publish, entries:delete, terms:delete and assets:delete. Before downgrading to v3, run php artisan mcp:migrate-v4 --rollback.");
