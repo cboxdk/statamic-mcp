@@ -83,4 +83,16 @@ class AdminDashboardTest extends TestCase
             ->has('systemStats')
         );
     }
+
+    public function test_the_activity_tool_filter_offers_the_names_calls_are_recorded_under(): void
+    {
+        // The audit log records the facet a client called, so the filter must offer those.
+        $this->actingAsAdmin()
+            ->get(cp_route('statamic-mcp.admin'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('availableTools', fn ($tools) => collect($tools)->contains('statamic-entries-read')
+                && collect($tools)->contains('statamic-entries-write')
+                && collect($tools)->contains('statamic-discover')
+                && ! collect($tools)->contains('statamic-entries')));
+    }
 }

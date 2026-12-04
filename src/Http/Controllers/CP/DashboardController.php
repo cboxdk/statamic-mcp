@@ -10,6 +10,7 @@ use Cboxdk\StatamicMcp\Auth\TokenService;
 use Cboxdk\StatamicMcp\Authorization\InstallationProfile;
 use Cboxdk\StatamicMcp\Authorization\PersonalTokenConsent;
 use Cboxdk\StatamicMcp\Http\Controllers\CP\Concerns\ResolvesUserId;
+use Cboxdk\StatamicMcp\Mcp\Servers\StatamicMcpServer;
 use Cboxdk\StatamicMcp\Services\ClientConfigGenerator;
 use Cboxdk\StatamicMcp\Services\StatsService;
 use Cboxdk\StatamicMcp\Storage\Tokens\McpTokenData;
@@ -17,6 +18,7 @@ use Cboxdk\StatamicMcp\Support\McpConfig;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Mcp\Server\Tool;
 use Statamic\Facades\User;
 use Statamic\Http\Controllers\CP\CpController;
 
@@ -89,24 +91,12 @@ class DashboardController extends CpController
             ];
         })->values()->all();
 
-        // Collect registered MCP tool names for the activity tool filter
-        /** @var array<int, string> $toolNames */
-        $toolNames = [];
-        try {
-            $tools = app('mcp.tools');
-            if (is_array($tools)) {
-                $toolNames = array_values(array_map(function (mixed $tool): string {
-                    if (is_object($tool) && method_exists($tool, 'name')) {
-                        /** @var string */
-                        return $tool->name();
-                    }
-
-                    return is_string($tool) ? $tool : '';
-                }, $tools));
-            }
-        } catch (\Throwable) {
-            // Tools may not be registered in all contexts
-        }
+        // The activity tool filter offers the names calls are recorded under:
+        // each router facet (statamic-entries-read, statamic-entries-write).
+        $toolNames = array_values(array_unique(array_map(
+            fn (Tool $tool): string => $tool->name(),
+            StatamicMcpServer::presentedTools(),
+        )));
 
         return Inertia::render('statamic-mcp::McpAdminPage', [
             'allTokens' => $allTokens->map(fn (McpTokenData $token): array => $this->serializeToken($token, true))->values()->all(),

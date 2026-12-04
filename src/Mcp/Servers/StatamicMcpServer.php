@@ -314,6 +314,19 @@ class StatamicMcpServer extends Server
     }
 
     /**
+     * Every router and tool as clients see them, catalog shape aside.
+     *
+     * These are the names a tool call is recorded under in the audit log
+     * (a router facet records `statamic-entries-read`, not `statamic-entries`).
+     *
+     * @return list<Tool>
+     */
+    public static function presentedTools(): array
+    {
+        return self::presented([...self::CORE_TOOLS, ...self::SEARCHABLE_TOOLS, ...array_keys(ExtraTools::all())]);
+    }
+
+    /**
      * Whether the rarely-used tools are kept out of the catalog.
      *
      * On by default: the full catalog is ~31 KB, which every client pays for on
