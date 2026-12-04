@@ -252,11 +252,17 @@ it('revokes before a downgrade only the tokens v3 would let publish or delete', 
         'editor' => v3Token('Editor', ['entries:read', 'entries:write']),
         'publisher' => v3Token('Publisher', ['entries:write', 'entries:publish', 'entries:delete']),
         'admin' => v3Token('Admin', ['structures:admin']),
+        // v3.7 lets forms:write delete a form and every stored submission.
+        'forms' => v3Token('Forms', ['forms:read', 'forms:write']),
+        'forms_reader' => v3Token('Forms reader', ['forms:read', 'submissions:read']),
     ];
 
     [$code, $report] = migrateV4(['--rollback' => true, '--apply' => true]);
 
     expect($code)->toBe(0)->and($report['mode'])->toBe('rollback')
+        ->and(collect($report['steps'])->firstWhere('name', 'Forms')['reason'])->toContain('delete forms with all their submissions')
+        ->and(scopesOf($ids)['forms'])->toBeNull()
+        ->and(scopesOf($ids)['forms_reader'])->not->toBeNull()
         ->and(scopesOf($ids)['editor'])->toBeNull()
         ->and(scopesOf($ids)['publisher'])->not->toBeNull()
         ->and(scopesOf($ids)['admin'])->not->toBeNull()

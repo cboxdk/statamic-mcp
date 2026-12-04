@@ -25,8 +25,9 @@ use Illuminate\Support\Str;
  * umbrellas never granted anything and are dropped from personal tokens;
  * a bound (v4) OAuth client's next refresh drops them from its grant.
  *
- * Rollback: v3 lets `{entries,terms,assets}:write` publish and delete, so a
- * token v4 narrowed would grow under v3. Those are revoked before the
+ * Rollback: v3 lets `{entries,terms,assets}:write` publish and delete, and
+ * `forms:write` delete a form with every stored submission, so a token v4
+ * narrowed would grow under v3. Those are revoked before the
  * package is downgraded. A revoked token is never restored: the journal
  * keeps scopes, never secrets or hashes.
  *
@@ -71,7 +72,7 @@ final class V4TokenMigration
         }
         foreach ($this->oauth->pendingGrants() as $grant) {
             $changes = TokenScope::v3Changes($grant->scopes);
-            $unsafe = $mode === self::ROLLBACK ? isset($changes['publish_delete']) : isset($changes['full_access']) || isset($changes['replaced']);
+            $unsafe = $mode === self::ROLLBACK ? self::widenedUnderV3($grant->scopes) !== [] : isset($changes['full_access']) || isset($changes['replaced']);
             $key = json_encode([$grant->userId, $grant->clientId], JSON_THROW_ON_ERROR);
             if (! $unsafe || isset($revoking[$key])) {
                 continue;
@@ -181,13 +182,29 @@ final class V4TokenMigration
     /** @return Step|null */
     private function rollbackStep(McpTokenData $token): ?array
     {
-        $missing = TokenScope::v3Changes($token->scopes)['publish_delete'] ?? [];
-        if ($missing === []) {
+        $widened = self::widenedUnderV3($token->scopes);
+        if ($widened === []) {
             return null;
         }
 
-        return $this->step($token, 'revoke', array_values($token->scopes), null,
-            'v3 would let it ' . implode(', ', array_map(static fn (string $scope): string => Str::after($scope, ':') . ' ' . Str::before($scope, ':'), $missing)) . ', which v4 did not grant');
+        return $this->step($token, 'revoke', array_values($token->scopes), null, 'v3 would let it ' . implode(', ', $widened) . ', which v4 did not grant');
+    }
+
+    /**
+     * What v3 would let these scopes do that v4 did not grant.
+     *
+     * @param  array<int, string>  $scopes
+     *
+     * @return list<string>
+     */
+    private static function widenedUnderV3(array $scopes): array
+    {
+        $widened = array_map(static fn (string $scope): string => Str::after($scope, ':') . ' ' . Str::before($scope, ':'), TokenScope::v3Changes($scopes)['publish_delete'] ?? []);
+        if (in_array(TokenScope::FormsWrite->value, $scopes, true)) {
+            $widened[] = 'delete forms with all their submissions';
+        }
+
+        return $widened;
     }
 
     /**
