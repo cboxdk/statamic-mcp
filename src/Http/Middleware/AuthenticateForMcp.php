@@ -69,8 +69,12 @@ class AuthenticateForMcp
             }
         }
 
+        // The initial scopes, not the request's own: working those out decodes
+        // the body (up to 16 MB) and walks every router, which an
+        // unauthenticated caller must not be able to make the server do. The
+        // exact scope a call needs is the 403 step-up's job, once authenticated.
         $challenge = app(ScopeChallenge::class);
-        $wwwAuth = $challenge->header($request, $challenge->forRequest($request) ?: ScopeChallenge::initialScopes(), invalidToken: (bool) $plainToken);
+        $wwwAuth = $challenge->header($request, ScopeChallenge::initialScopes(), invalidToken: (bool) $plainToken);
 
         if ($plainToken) {
             return response()->json([

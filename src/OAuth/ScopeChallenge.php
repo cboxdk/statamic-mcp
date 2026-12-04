@@ -68,42 +68,74 @@ final class ScopeChallenge
             }
         }
         $required = [];
+        $tools = null;
         foreach ($calls as $call) {
             if (! is_array($call) || ! is_string($call['name'] ?? null) || ! is_array($call['arguments'] ?? [])) {
                 return []; // Malformed calls remain the protocol validator's job.
             }
             $args = array_filter($call['arguments'] ?? [], is_string(...), ARRAY_FILTER_USE_KEY);
-            $required = [...$required, ...$this->forTool($call['name'], $args)];
+            $tools ??= $this->toolsByName();
+            $required = [...$required, ...$this->forTool($tools, $call['name'], $args)];
         }
 
         return array_values(array_unique($required));
     }
 
-    /** @param array<string, mixed> $arguments
-     * @return list<string>
+    /**
+     * Every tool a call can name, built once per request: an execute_tools
+     * batch names up to 25 tools, and presenting every router for each of
+     * them repeated the same work per call.
+     *
+     * @return array{reads: array<string, list<string>>, routers: array<string, list<BaseRouter>>}
      */
-    private function forTool(string $name, array $arguments): array
+    private function toolsByName(): array
     {
+        $reads = [];
         foreach (app(CapabilityRegistry::class)->definitions() as $definition) {
-            if ($definition->effect === ActionEffect::Read && $definition->toolName() === $name) {
-                return $definition->scopes;
+            if ($definition->effect === ActionEffect::Read) {
+                $reads[$definition->toolName()] ??= $definition->scopes;
             }
         }
+        $routers = [];
         foreach ([...StatamicMcpServer::CORE_TOOLS, ...StatamicMcpServer::SEARCHABLE_TOOLS, ...array_keys(ExtraTools::all())] as $class) {
             try {
                 foreach (StatamicMcpServer::presented([$class]) as $tool) {
-                    if (! $tool instanceof BaseRouter || $tool->name() !== $name || ! $tool->eligibleForRegistration()) {
-                        continue;
+                    if ($tool instanceof BaseRouter) {
+                        $routers[$tool->name()][] = $tool;
                     }
-                    $action = is_string($arguments['action'] ?? null) ? $tool->declaredAction($arguments['action']) : null;
-                    $type = is_string($arguments['resource_type'] ?? null) ? $arguments['resource_type'] : null;
-                    if ($action === null || $tool->presentedFacet() !== ($action->writes() ? 'write' : 'read')
-                        || ($type !== null && ! $action->appliesTo($type))) {
-                        return [];
-                    }
-
-                    return array_map(fn (TokenScope|string $scope): string => $scope instanceof TokenScope ? $scope->value : $scope, $tool->describeCall($action->name, $arguments)->scopes);
                 }
+            } catch (\Throwable $error) {
+                report($error);
+            }
+        }
+
+        return ['reads' => $reads, 'routers' => $routers];
+    }
+
+    /**
+     * @param  array{reads: array<string, list<string>>, routers: array<string, list<BaseRouter>>}  $tools
+     * @param  array<string, mixed>  $arguments
+     *
+     * @return list<string>
+     */
+    private function forTool(array $tools, string $name, array $arguments): array
+    {
+        if (isset($tools['reads'][$name])) {
+            return $tools['reads'][$name];
+        }
+        foreach ($tools['routers'][$name] ?? [] as $tool) {
+            try {
+                if (! $tool->eligibleForRegistration()) {
+                    continue;
+                }
+                $action = is_string($arguments['action'] ?? null) ? $tool->declaredAction($arguments['action']) : null;
+                $type = is_string($arguments['resource_type'] ?? null) ? $arguments['resource_type'] : null;
+                if ($action === null || $tool->presentedFacet() !== ($action->writes() ? 'write' : 'read')
+                    || ($type !== null && ! $action->appliesTo($type))) {
+                    return [];
+                }
+
+                return array_map(fn (TokenScope|string $scope): string => $scope instanceof TokenScope ? $scope->value : $scope, $tool->describeCall($action->name, $arguments)->scopes);
             } catch (\Throwable $error) {
                 report($error);
             }

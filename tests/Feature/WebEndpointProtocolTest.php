@@ -8,6 +8,7 @@ use Cboxdk\StatamicMcp\Actions\LifecycleObservers;
 use Cboxdk\StatamicMcp\Auth\ScopeAvailability;
 use Cboxdk\StatamicMcp\Auth\TokenScope;
 use Cboxdk\StatamicMcp\Auth\TokenService;
+use Cboxdk\StatamicMcp\Mcp\Tools\Routers\StructuresRouter;
 use Cboxdk\StatamicMcp\ServiceProvider;
 use Cboxdk\StatamicMcp\Testing\FakeLifecycleObserver;
 use Cboxdk\StatamicMcp\Tests\TestCase;
@@ -147,7 +148,29 @@ class WebEndpointProtocolTest extends TestCase
             }
         }
         $this->assertCount(1, array_unique($challenges));
-        $this->assertStringContainsString('scope="entries:write entries:publish"', $challenges[0]);
+        // Unauthenticated, the challenge names the initial scopes: working out
+        // a call's own scopes decodes the body and walks every router, work an
+        // anonymous caller must not be able to cause. The exact scope comes
+        // with the 403 step-up once the client has a token.
+        $this->assertStringContainsString('scope="blueprints:read entries:read"', $challenges[0]);
+    }
+
+    public function test_a_batch_step_up_presents_the_routers_once_not_once_per_call(): void
+    {
+        config(['statamic.mcp.catalog.searchable' => true]);
+        Collection::make('batch_pages')->save();
+        $user = User::make()->email('batch@example.test')->makeSuper();
+        $user->save();
+        $this->token = app(TokenService::class)->createToken((string) $user->id(), 'batch', ['structures:read'])['token'];
+        $resolved = 0;
+        $this->app->resolving(StructuresRouter::class, function () use (&$resolved): void {
+            $resolved++;
+        });
+        $call = ['name' => 'statamic-structures-admin', 'arguments' => ['action' => 'update', 'resource_type' => 'collection', 'handle' => 'batch_pages', 'data' => ['title' => 'Changed']]];
+
+        $this->rpc('tools/call', ['name' => 'execute_tools', 'arguments' => ['calls' => [$call, $call, $call]]])
+            ->assertForbidden()->assertJsonPath('scope', 'structures:admin');
+        $this->assertSame(1, $resolved);
     }
 
     public function test_workflow_prompts_are_registered_and_only_name_real_tools(): void
