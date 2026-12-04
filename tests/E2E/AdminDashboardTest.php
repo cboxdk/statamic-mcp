@@ -9,6 +9,8 @@ use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Cboxdk\StatamicMcp\Tests\Concerns\CreatesAuthenticatedUser;
 use Cboxdk\StatamicMcp\Tests\TestCase;
 use Inertia\Testing\AssertableInertia;
+use Statamic\Facades\Role;
+use Statamic\Facades\User;
 
 class AdminDashboardTest extends TestCase
 {
@@ -51,6 +53,21 @@ class AdminDashboardTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('allTokens', fn ($tokens) => collect($tokens)->pluck('is_own', 'name')->sortKeys()->all() === ['Mine' => true, 'Theirs' => false]));
+    }
+
+    public function test_revoking_other_users_tokens_is_offered_only_with_the_permission(): void
+    {
+        Role::make('mcp_manager')->permissions(['access cp', 'view mcp dashboard', 'manage all mcp tokens', 'revoke mcp tokens'])->save();
+        $this->actingAs(tap(User::make()->email('manager@test.com')->assignRole('mcp_manager'))->save());
+
+        $this->get(cp_route('statamic-mcp.admin'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('canRevoke', true)->where('canRevokeOthers', false));
+
+        Role::find('mcp_manager')->addPermission('revoke all mcp tokens')->save();
+
+        $this->get(cp_route('statamic-mcp.admin'))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('canRevokeOthers', true));
     }
 
     public function test_regular_user_is_denied_admin_dashboard(): void

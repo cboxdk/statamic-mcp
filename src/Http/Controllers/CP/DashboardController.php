@@ -71,6 +71,7 @@ class DashboardController extends CpController
             'mcpEndpoint' => $this->getMcpEndpoint(),
             'maxTokenLifetimeDays' => McpConfig::optionalInt('security.max_token_lifetime_days', 365),
             'auditStatuses' => AuditStatus::options(),
+            'canRevoke' => $this->allows('revoke mcp tokens'),
         ]);
     }
 
@@ -109,12 +110,23 @@ class DashboardController extends CpController
             'availableUsers' => $availableUsers,
             'availableTools' => $toolNames,
             'auditStatuses' => AuditStatus::options(),
+            // The token API refuses these too; the page only stops offering them.
+            'canRevoke' => $this->allows('revoke mcp tokens'),
+            'canRevokeOthers' => $this->allows('revoke all mcp tokens'),
             'clients' => $this->configGenerator->getAvailableClients(),
             'systemStats' => $this->statsService->getSystemStats(),
             'webEnabled' => (bool) config('statamic.mcp.web.enabled', false),
             'mcpEndpoint' => $this->getMcpEndpoint(),
             'maxTokenLifetimeDays' => McpConfig::optionalInt('security.max_token_lifetime_days', 365),
         ]);
+    }
+
+    /** The same check the token API makes before revoking. */
+    private function allows(string $permission): bool
+    {
+        $user = User::current();
+
+        return $user !== null && ($user->isSuper() || $user->hasPermission($permission));
     }
 
     /**

@@ -9,7 +9,7 @@
             <ui-tab-trigger name="system" :text="__('statamic-mcp::cp.system')" />
         </ui-tab-list>
         <ui-tab-content name="tokens">
-            <TokenList admin :tokens="allTokens" :clients="clients" :web-enabled="webEnabled" :available-scopes="availableScopes" :http-profile="httpProfile" :scope-restrictions="scopeRestrictions" :capability-offer="capabilityOffer" :max-token-lifetime-days="maxTokenLifetimeDays" />
+            <TokenList admin :tokens="allTokens" :clients="clients" :web-enabled="webEnabled" :available-scopes="availableScopes" :http-profile="httpProfile" :scope-restrictions="scopeRestrictions" :capability-offer="capabilityOffer" :max-token-lifetime-days="maxTokenLifetimeDays" :can-revoke="canRevoke" :can-revoke-others="canRevokeOthers" />
         </ui-tab-content>
         <ui-tab-content name="activity">
             <ActivityPanel admin :active="activeTab === 'activity'" :available-users="availableUsers" :available-tools="availableTools" :statuses="auditStatuses" />
@@ -55,6 +55,8 @@ defineProps({
     mcpEndpoint: { type: String, default: '' },
     maxTokenLifetimeDays: { type: Number, default: null },
     auditStatuses: { type: Array, default: () => [] },
+    canRevoke: { type: Boolean, default: false },
+    canRevokeOthers: { type: Boolean, default: false },
 });
 const initialTab = new URLSearchParams(window.location.search).get('tab');
 const activeTab = ref(['activity', 'system'].includes(initialTab) ? initialTab : 'tokens');

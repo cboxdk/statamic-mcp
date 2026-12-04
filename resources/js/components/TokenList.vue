@@ -65,7 +65,7 @@
                                     <ui-dropdown-menu>
                                         <ui-dropdown-item :text="__('statamic-mcp::cp.edit')" icon="pencil" @click="openEdit(token)" />
                                         <ui-dropdown-item v-if="!token.is_oauth && (!admin || token.is_own)" :text="__('statamic-mcp::cp.regenerate')" icon="sync" @click="pendingAction = { token, action: 'regenerate' }" />
-                                        <ui-dropdown-item :text="__('statamic-mcp::cp.delete')" icon="trash" variant="destructive" @click="pendingAction = { token, action: 'delete' }" />
+                                        <ui-dropdown-item v-if="admin && !token.is_own ? canRevokeOthers : canRevoke" :text="__('statamic-mcp::cp.delete')" icon="trash" variant="destructive" @click="pendingAction = { token, action: 'delete' }" />
                                     </ui-dropdown-menu>
                                 </ui-dropdown>
                             </ui-table-cell>
@@ -133,6 +133,8 @@ const props = defineProps({
     capabilityOffer: { type: String, default: null },
     maxTokenLifetimeDays: { type: Number, default: null },
     admin: { type: Boolean, default: false },
+    canRevoke: { type: Boolean, default: false },
+    canRevokeOthers: { type: Boolean, default: false },
 });
 
 const { submitting, createToken, updateToken, deleteToken, regenerateToken } = useTokenApi();

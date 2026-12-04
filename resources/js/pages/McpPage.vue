@@ -42,6 +42,7 @@
                     :scope-restrictions="scopeRestrictions"
                     :capability-offer="capabilityOffer"
                     :max-token-lifetime-days="maxTokenLifetimeDays"
+                    :can-revoke="canRevoke"
                 />
             </ui-tab-content>
 
@@ -72,6 +73,7 @@ const props = defineProps({
     mcpEndpoint: { type: String, default: '' },
     maxTokenLifetimeDays: { type: Number, default: null },
     auditStatuses: { type: Array, default: () => [] },
+    canRevoke: { type: Boolean, default: false },
 });
 
 const activeTab = ref('connect');
