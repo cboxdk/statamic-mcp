@@ -101,7 +101,7 @@ class DashboardController extends CpController
         // each registered action (package/name).
         $toolNames = array_values(array_unique([
             ...array_map(fn (Tool $tool): string => $tool->name(), StatamicMcpServer::presentedTools()),
-            ...array_map(fn (ActionDefinition $action): string => $action->id(), array_values(app(CapabilityRegistry::class)->definitions())),
+            ...array_map(fn (ActionDefinition $action): string => $action->id(), app(CapabilityRegistry::class)->definitions()),
         ]));
 
         return Inertia::render('statamic-mcp::McpAdminPage', [
