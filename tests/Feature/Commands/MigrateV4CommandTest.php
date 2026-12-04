@@ -307,6 +307,65 @@ it('does not end a grant the user approved again between planning and applying',
         ->and($migration->plan(V4TokenMigration::UPGRADE))->toBe([]);
 });
 
+it('stops at a store failure partway through, journals it, and a second run plans only the rest', function () {
+    $store = new class($this->journals . '/tokens') extends FileTokenStore
+    {
+        public int $deletes = 0;
+
+        public function delete(string $id): bool
+        {
+            if (++$this->deletes === 2) {
+                throw new RuntimeException('store down');
+            }
+
+            return parent::delete($id);
+        }
+    };
+    app()->instance(TokenStore::class, $store);
+    app()->forgetInstance(TokenService::class);
+    $ids = ['a' => v3Token('A', ['*']), 'b' => v3Token('B', ['*']), 'c' => v3Token('C', ['*'])];
+
+    [$code, $report] = migrateV4(['--apply' => true]);
+
+    $journal = json_decode(File::get($report['journal']), true);
+    expect($code)->toBe(1)->and($report['applied'])->toBe(1)
+        ->and($report['error'])->toContain('nothing after it was attempted')
+        ->and($journal['state'])->toBe('failed')->and($journal['applied'])->toBe([$ids['a']])
+        ->and(array_values(array_filter(scopesOf($ids))))->toHaveCount(2);
+
+    [, $again] = migrateV4();
+    expect(array_column($again['steps'], 'name'))->toBe(['B', 'C']);
+});
+
+it('reports the applied steps when the journal cannot be updated after them', function () {
+    $journals = $this->journals;
+    $store = new class($journals . '/tokens') extends FileTokenStore
+    {
+        public string $journals = '';
+
+        public function delete(string $id): bool
+        {
+            // The final journal write renames onto its path; a directory there makes it fail.
+            foreach (glob($this->journals . '/v4-upgrade-*.json') ?: [] as $journal) {
+                unlink($journal);
+                mkdir($journal);
+            }
+
+            return parent::delete($id);
+        }
+    };
+    $store->journals = $journals;
+    app()->instance(TokenStore::class, $store);
+    app()->forgetInstance(TokenService::class);
+    $id = v3Token('Full', ['*']);
+
+    [$code, $report] = migrateV4(['--apply' => true]);
+
+    expect($code)->toBe(1)->and($report['applied'])->toBe(1)
+        ->and($report['error'])->toContain('1 step(s) were applied')->not->toContain('not changed')
+        ->and(app(TokenStore::class)->find($id))->toBeNull();
+});
+
 it('changes nothing when the journal cannot be written', function () {
     $blocker = $this->journals . '-file';
     File::put($blocker, 'not a directory');

@@ -94,8 +94,9 @@ final class V4TokenMigration
     /**
      * Carries out the plan's changing steps. The journal is written before
      * the first change, so a journal that cannot be written stops the run
-     * with nothing changed. Running again after a partial run finds only
-     * what is left.
+     * with nothing changed (it throws). Once tokens changed, failing to
+     * update the journal is reported in `error` with the applied count.
+     * Running again after a partial run finds only what is left.
      *
      * @param  self::UPGRADE|self::ROLLBACK  $mode
      * @param  list<Step>  $steps
@@ -123,7 +124,13 @@ final class V4TokenMigration
 
         $record['state'] = $error === null ? 'completed' : 'failed';
         $record['finished_at'] = now()->toIso8601String();
-        $this->writeJournal($journal, $record);
+        try {
+            $this->writeJournal($journal, $record);
+        } catch (\Throwable) {
+            // The tokens already changed; saying otherwise would be false.
+            $applied = count($record['applied']);
+            $error = ($error !== null ? $error . ' ' : '') . "{$applied} step(s) were applied, but the journal could not be updated afterwards and still shows the plan as not started. Run the command again to see what is left.";
+        }
 
         return ['journal' => $journal, 'applied' => count($record['applied']), 'error' => $error];
     }
