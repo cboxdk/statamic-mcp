@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.1] - 2026-12-05
+
+### Fixed
+
+- Control Panel routes are registered once, under `mcp/`. Statamic also registered `routes/cp.php` by convention, so every dashboard, token, approval, config and audit route existed a second time without the prefix (for example `cp/admin` and `cp/tokens`), and `dashboard.enabled = false` did not remove those copies. They kept the Control Panel's authentication and the controllers' own checks.
+
 ## [4.0.0] - 2026-12-05
 
 ### Added
@@ -949,6 +955,7 @@ straight to the fix. Thanks to @JorisOrangeStudio and @revans-premier-education.
 - Laravel MCP v0.2.0 integration
 - Comprehensive test suite
 
+[4.0.1]: https://github.com/cboxdk/statamic-mcp/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/cboxdk/statamic-mcp/compare/v3.7.0...v4.0.0
 [3.7.0]: https://github.com/cboxdk/statamic-mcp/compare/v3.6.3...v3.7.0
 [3.6.3]: https://github.com/cboxdk/statamic-mcp/compare/v3.6.2...v3.6.3
