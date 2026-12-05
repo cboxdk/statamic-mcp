@@ -452,12 +452,19 @@ class EntriesRouter extends BaseRouter
             $arguments['expected_version'],
             'entry',
             $id,
-            function () use ($arguments): string|array {
+            function () use ($arguments, $action): string|array {
                 $entry = $this->resolveTargetEntry($arguments);
+                if ($entry === null) {
+                    return $this->missingTargetEntry($arguments);
+                }
 
-                return $entry === null
-                    ? $this->missingTargetEntry($arguments)
-                    : $this->entryVersion($entry);
+                // A conflict reports the current version, so refuse a caller
+                // the handler would refuse before telling them anything.
+                return $this->authorizeResolvedEntry(match ($action) {
+                    'delete' => 'deleteEntry',
+                    'publish', 'unpublish', 'publish_working_copy' => 'publishEntry',
+                    default => 'updateEntry',
+                }, $entry) ?? $this->entryVersion($entry);
             },
             fn (): array => $this->withVersion($action, $write()),
         );

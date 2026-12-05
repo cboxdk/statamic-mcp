@@ -124,6 +124,20 @@ it('leaves the refused site untouched', function () {
         ->and(Term::query()->where('taxonomy', 'mx_tags')->where('slug', 'new-de')->count())->toBe(0);
 });
 
+it('refuses a stale expected_version on another site\'s entry without disclosing its version', function (string $action) {
+    mxWeb(true);
+    Role::find('mx_editor')->addPermission(['delete mx_pages entries', 'publish mx_pages entries'])->save();
+
+    $refused = (new EntriesRouter)->execute(['action' => $action, 'collection' => 'mx_pages', 'id' => 'mx-entry-de', 'expected_version' => 'stale']
+        + ($action === 'update' ? ['data' => ['title' => 'Forbidden']] : []));
+
+    expect($refused['success'])->toBeFalse(json_encode($refused))
+        ->and(implode(' ', $refused['errors']))->toContain('Permission denied')
+        ->and($refused['data']['current_version'] ?? null)->toBeNull()
+        ->and(json_encode($refused))->not->toContain('VERSION_CONFLICT')
+        ->and(Entry::find('mx-entry-de')->get('title'))->toBe('Deutsch');
+})->with(['update', 'delete', 'publish']);
+
 it('lets the local operator reach every site over stdio', function (string $domain) {
     mxWeb(false);
 
