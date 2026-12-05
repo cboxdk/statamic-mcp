@@ -449,7 +449,8 @@ class TermsRouter extends BaseRouter
             $term->term()->slug($requestedSlug);
         } elseif (! $term->slug() && isset($data['title'])) {
             $titleValue = $data['title'];
-            $term->term()->slug(Str::slug(is_string($titleValue) ? $titleValue : ''));
+            $siteObject = Site::get($site);
+            $term->term()->slug(Str::slug(is_string($titleValue) ? $titleValue : '', '-', $siteObject instanceof \Statamic\Sites\Site ? $siteObject->lang() : 'en'));
         }
         // Get blueprint and validate field data
         $blueprint = $term->blueprint();

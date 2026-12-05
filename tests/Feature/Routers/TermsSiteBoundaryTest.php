@@ -141,3 +141,12 @@ it('sets a localized slug only when the slug field is localizable', function () 
         ->and(Term::find('site_tags::one')->in('de')->slug())->toBe('eins')
         ->and(Term::find('site_tags::one')->in('en')->slug())->toBe('one');
 });
+
+it('slugs a title in the language of the site the term is created in', function () {
+    config(['statamic.mcp.security.force_web_mode' => false]);
+
+    $result = (new TermsRouter)->execute(['action' => 'create', 'taxonomy' => 'site_tags', 'site' => 'de', 'data' => ['title' => 'Über Größe']]);
+
+    expect($result['success'])->toBeTrue(json_encode($result))
+        ->and($result['data']['term']['slug'])->toBe('ueber-groesse');
+});
