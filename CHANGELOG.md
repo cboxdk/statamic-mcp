@@ -148,6 +148,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Limit outbound downloads while cURL receives bytes, preserving DNS pinning and SSRF checks.
 - A global set `update` with a stale `expected_version` in a site the user may not access answered `VERSION_CONFLICT` with that site's current version before the site check. The site is now checked first, and an unfinished retry no longer reports the version either.
 - Refuse a user `update` to an email another user already has, as Statamic's `UsersController` does. On the file driver users are stored by email, so the save overwrote that account (a super admin's included).
+- Asset `upload` and `create` apply the container's validation rules (e.g. `image`, `max:2048`) to the new file, as a Control Panel upload does, on top of `AllowedFile`.
 
 ### Fixed
 

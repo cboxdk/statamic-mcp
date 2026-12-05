@@ -13,6 +13,7 @@ use Cboxdk\StatamicMcp\Mcp\Tools\RouterAction;
 use Cboxdk\StatamicMcp\Support\Http\FetchRefused;
 use Cboxdk\StatamicMcp\Support\Http\OutboundFetcher;
 use Cboxdk\StatamicMcp\Support\McpConfig;
+use Facades\Statamic\Fields\Validator as FieldValidator;
 use Illuminate\Contracts\JsonSchema\JsonSchema as JsonSchemaContract;
 use Illuminate\Http\UploadedFile;
 use Illuminate\JsonSchema\JsonSchema;
@@ -947,6 +948,16 @@ class AssetsRouter extends BaseRouter
         $refused = $this->disallowedFile($file);
         if ($refused !== null) {
             return $refused;
+        }
+
+        // The container's own upload rules, as AssetsController::store
+        // applies them next to AllowedFile.
+        $rules = array_map(fn ($rule) => FieldValidator::parse($rule), $container->validationRules());
+        if ($rules !== []) {
+            $validator = Validator::make(['file' => $file], ['file' => $rules]);
+            if ($validator->fails()) {
+                return implode(' ', $validator->errors()->all());
+            }
         }
 
         $asset = $this->persistStatamic(fn () => $container->makeAsset($folder === '' ? $filename : "{$folder}/{$filename}")->upload($file));
