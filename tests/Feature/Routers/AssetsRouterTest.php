@@ -9,7 +9,9 @@ use Cboxdk\StatamicMcp\Tests\TestCase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Statamic\Assets\AssetContainer as AssetContainerModel;
+use Statamic\Facades\Asset;
 use Statamic\Facades\AssetContainer;
+use Statamic\Facades\Blueprint;
 
 class AssetsRouterTest extends TestCase
 {
@@ -93,6 +95,34 @@ class AssetsRouterTest extends TestCase
         $deleted = $this->router->execute(['action' => 'delete', ...$where]);
         $this->assertTrue($deleted['success'], json_encode($deleted));
         $this->assertSame($read['data']['asset'], array_diff_key($deleted['data']['asset'], ['deleted' => true]));
+    }
+
+    public function test_asset_data_is_validated_and_processed_through_the_blueprint(): void
+    {
+        $this->createContainerWithPermissions('validated', 'Validated');
+        Blueprint::make('validated')->setNamespace('assets')->setContents(['fields' => [
+            ['handle' => 'alt', 'field' => ['type' => 'text', 'validate' => ['max:5']]],
+            ['handle' => 'taken_on', 'field' => ['type' => 'date', 'time_enabled' => true]],
+        ]])->save();
+        $where = ['resource_type' => 'asset', 'container' => 'validated'];
+
+        $refused = $this->router->execute(['action' => 'create', ...$where, 'filename' => 'a.txt', 'content' => 'A', 'data' => ['alt' => 'far too long']]);
+        $this->assertFalse($refused['success']);
+        $this->assertStringContainsString('alt', $refused['errors'][0]);
+        $this->assertSame([], Storage::disk('assets')->allFiles());
+
+        $created = $this->router->execute(['action' => 'create', ...$where, 'filename' => 'a.txt', 'content' => 'A', 'data' => ['alt' => 'ok', 'taken_on' => '2026-03-04T10:30:00.000Z']]);
+        $this->assertTrue($created['success'], json_encode($created));
+        $this->assertSame('2026-03-04 10:30', Asset::find('validated::a.txt')->get('taken_on'));
+
+        $refused = $this->router->execute(['action' => 'update', ...$where, 'path' => 'a.txt', 'data' => ['alt' => 'far too long']]);
+        $this->assertFalse($refused['success']);
+        $this->assertSame('ok', Asset::find('validated::a.txt')->get('alt'));
+
+        $updated = $this->router->execute(['action' => 'update', ...$where, 'path' => 'a.txt', 'data' => ['taken_on' => '2026-05-06T08:00:00.000Z', 'focus' => '50-50-1']]);
+        $this->assertTrue($updated['success'], json_encode($updated));
+        $this->assertSame('2026-05-06 08:00', Asset::find('validated::a.txt')->get('taken_on'));
+        $this->assertSame('50-50-1', Asset::find('validated::a.txt')->get('focus'));
     }
 
     public function test_copy_hides_denied_metadata_in_the_full_record(): void

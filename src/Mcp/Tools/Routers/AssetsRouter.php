@@ -7,6 +7,7 @@ namespace Cboxdk\StatamicMcp\Mcp\Tools\Routers;
 use Cboxdk\StatamicMcp\Auth\ResourcePolicy;
 use Cboxdk\StatamicMcp\Mcp\DataTransferObjects\ErrorCode;
 use Cboxdk\StatamicMcp\Mcp\Exceptions\ToolFailure;
+use Cboxdk\StatamicMcp\Mcp\Support\ConditionalFieldsValidator;
 use Cboxdk\StatamicMcp\Mcp\Tools\BaseRouter;
 use Cboxdk\StatamicMcp\Mcp\Tools\Concerns\ChecksResourceVersions;
 use Cboxdk\StatamicMcp\Mcp\Tools\RouterAction;
@@ -19,6 +20,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
@@ -29,6 +31,7 @@ use Statamic\Contracts\Auth\User;
 use Statamic\Facades\Asset;
 use Statamic\Facades\AssetContainer;
 use Statamic\Facades\Pattern;
+use Statamic\Fields\Blueprint;
 use Statamic\Rules\AllowedFile;
 use Statamic\Support\Str;
 
@@ -504,6 +507,13 @@ class AssetsRouter extends BaseRouter
         if (! $assetContainer) {
             return $this->missingResource('Asset container', $container, 'container', AssetContainer::all()->map->handle()->all(), $arguments)->toArray();
         }
+        // Validate the data before the file is stored. A Control Panel upload
+        // takes no field values, so only the fields given are checked.
+        try {
+            $data = $this->processedAssetData($assetContainer->blueprint(), [], $data, onlyGiven: true);
+        } catch (ValidationException $e) {
+            return $this->formatValidationError($e);
+        }
         // Validate file size (default 10MB limit, configurable)
         $maxSizeBytes = McpConfig::int('security.max_upload_size', 10 * 1024 * 1024);
         // Handle content creation
@@ -566,13 +576,13 @@ class AssetsRouter extends BaseRouter
         }
         // Keep a rejected candidate out of the repository-held instance.
         $asset = clone $asset;
-        // Update asset data
+        try {
+            $data = $this->processedAssetData($asset->blueprint(), $asset->data()->all(), $data, onlyGiven: false);
+        } catch (ValidationException $e) {
+            return $this->formatValidationError($e);
+        }
         foreach ($data as $key => $value) {
-            match ($key) {
-                'alt' => $asset->set('alt', $value),
-                'title' => $asset->set('title', $value),
-                default => $asset->set($key, $value),
-            };
+            $asset->set($key, $value);
         }
         $this->persistStatamic(fn () => $asset->save());
         // Clear caches
@@ -929,6 +939,31 @@ class AssetsRouter extends BaseRouter
                 Log::warning('Failed to clean up MCP temp file', ['path' => $tempPath]);
             }
         }
+    }
+
+    /**
+     * Asset data validated and processed through the blueprint, as
+     * AssetsController::update does before it sets the values. Keys the
+     * blueprint does not define are kept as given.
+     *
+     * @param  array<string, mixed>  $stored
+     * @param  array<mixed>  $data
+     *
+     * @return array<mixed>
+     *
+     * @throws ValidationException
+     */
+    private function processedAssetData(Blueprint $blueprint, array $stored, array $data, bool $onlyGiven): array
+    {
+        if ($data === []) {
+            return [];
+        }
+        $merged = array_merge($stored, $data);
+        $fields = $onlyGiven ? $blueprint->fields()->only(...array_keys($data)) : $blueprint->fields();
+        (new ConditionalFieldsValidator)->fields($fields->addValues($merged))->withConditionValues($merged)->validate();
+        $processed = $blueprint->fields()->addValues($merged)->process()->values()->only(array_keys($data))->all();
+
+        return array_merge($data, $processed);
     }
 
     /**

@@ -238,6 +238,10 @@ contain other client configuration secrets; keep them out of version control.
   Other keys are refused with the valid ones.
 - Relationship fields must name records that exist: term slugs, entry ids, user
   ids. Unknown terms are no longer created.
+- Asset `create` and `update` validate `data` against the container's blueprint
+  and store fieldtype-processed values, as the Control Panel does (a date takes
+  the Control Panel's format, e.g. `2026-03-04T10:30:00.000Z` with time). Uploads
+  also apply the container's validation rules.
 - OAuth authorize errors before consent show an error page instead of
   redirecting to the client.
 - Every tool is split in two. Rename the tools in your client's permission rules

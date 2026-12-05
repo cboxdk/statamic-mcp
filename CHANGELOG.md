@@ -201,6 +201,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new user password (`create`, `update`) is checked against the site's `Password::default()` rule, as Statamic's Control Panel does, instead of only a length of 8. Laravel's default rule is still 8 characters.
 - A user may `update` their own profile without `edit users`, as Statamic's `UserPolicy` allows; roles, groups and super stay out of reach, and their own email or password still needs `data.current_password` over HTTP. The token still needs `users:admin`.
 - User `update` with `data.super: false` removes super admin status instead of ignoring it. As in the Control Panel only a super admin may, and never from themselves.
+- Asset `create` and `update` validate `data` against the container's blueprint and store it processed by the fieldtypes, as the Control Panel does; an invalid value is refused with `VALIDATION` and nothing is saved. `create` checks only the fields it is given. Keys the blueprint does not define are stored as given.
 
 ## [3.7.0] - 2026-11-26
 
