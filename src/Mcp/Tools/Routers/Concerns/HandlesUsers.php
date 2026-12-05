@@ -7,6 +7,8 @@ namespace Cboxdk\StatamicMcp\Mcp\Tools\Routers\Concerns;
 use Cboxdk\StatamicMcp\Auth\TokenService;
 use Cboxdk\StatamicMcp\Mcp\DataTransferObjects\ErrorCode;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rules\Password;
 use Statamic\Facades\Role;
 use Statamic\Facades\User;
 
@@ -203,8 +205,9 @@ trait HandlesUsers
             $user->set('name', $data['name']);
         }
         if (isset($data['password']) && is_string($data['password'])) {
-            if (strlen($data['password']) < 8) {
-                return $this->createErrorResponse('Password must be at least 8 characters long')->toArray();
+            $passwordError = $this->passwordRuleError($data['password']);
+            if ($passwordError !== null) {
+                return $passwordError;
             }
             $user->password($data['password']);
         }
@@ -308,8 +311,9 @@ trait HandlesUsers
             if (! $isSelf && ! $this->hasPermission('change', 'passwords')) {
                 return $this->createErrorResponse("Permission denied: Changing another user's password requires the change passwords permission", code: ErrorCode::Forbidden)->toArray();
             }
-            if (strlen($data['password']) < 8) {
-                return $this->createErrorResponse('Password must be at least 8 characters long')->toArray();
+            $passwordError = $this->passwordRuleError($data['password']);
+            if ($passwordError !== null) {
+                return $passwordError;
             }
             $user->password($data['password']);
         }
@@ -533,6 +537,23 @@ trait HandlesUsers
                 'role_removed' => $roleHandle,
             ],
         ];
+    }
+
+    /**
+     * Statamic's Control Panel checks a new password against the
+     * application's Password::default() rule (PasswordController), so the
+     * site's own password policy applies here too.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function passwordRuleError(string $password): ?array
+    {
+        $validator = Validator::make(['password' => $password], ['password' => ['required', Password::default()]]);
+        if ($validator->fails()) {
+            return $this->createErrorResponse($validator->errors()->all(), field: 'data.password')->toArray();
+        }
+
+        return null;
     }
 
     /**

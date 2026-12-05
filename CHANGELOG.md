@@ -197,6 +197,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A term created without a slug is slugged from its title in the language of its site (`Über` becomes `ueber` in a German site), as Statamic does.
 - Global set `list` required `configure globals`, so an editor allowed on one set could get and update it but not list it. Like Statamic's `GlobalSetPolicy::index`, it now needs no fixed permission and lists only the sets the user may edit in the requested site.
 - Global set `get`/`update` and navigation `get`/`update` refused users holding only `configure globals` or `configure navs`, which Statamic's policies admit to every set and navigation. A navigation `get` also accepts `edit {handle} nav`, like `NavPolicy::view`, and such editors are offered `structures:read`.
+- A new user password (`create`, `update`) is checked against the site's `Password::default()` rule, as Statamic's Control Panel does, instead of only a length of 8. Laravel's default rule is still 8 characters.
 
 ## [3.7.0] - 2026-11-26
 

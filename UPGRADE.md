@@ -229,7 +229,9 @@ contain other client configuration secrets; keep them out of version control.
   the client repeats the call with that id.
 - Users `create`, `update`, `activate`, `assign_role` and `delete` need an
   approval over HTTP by default (`confirmation.actions.users`). Changing your
-  own email or password over HTTP also needs `data.current_password`.
+  own email or password over HTTP also needs `data.current_password`. A new
+  password must pass the site's `Password::default()` rule, as in the Control
+  Panel (v3 only required 8 characters, which is also Laravel's default rule).
 - List `filters` accept only blueprint field handles and the named properties
   (entries: `id`, `slug`, `title`, `published`, `status`, `date`, `uri`,
   `parent`, `origin`; terms: `id`, `slug`, `title`, `uri`), with scalar values.

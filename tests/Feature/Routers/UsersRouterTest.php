@@ -6,6 +6,8 @@ namespace Cboxdk\StatamicMcp\Tests\Feature\Routers;
 
 use Cboxdk\StatamicMcp\Mcp\Tools\Routers\UsersRouter;
 use Cboxdk\StatamicMcp\Tests\TestCase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Statamic\Facades\User;
 
 class UsersRouterTest extends TestCase
@@ -90,6 +92,27 @@ class UsersRouterTest extends TestCase
         $this->assertSame('b@example.test', $b->email());
         $this->assertNull($b->get('name'));
         $this->assertSame('user-a', User::findByEmail('a@example.test')?->id());
+    }
+
+    public function test_passwords_follow_the_applications_password_default_rule(): void
+    {
+        Password::defaults(fn () => Password::min(12)->letters()->numbers());
+        try {
+            $created = $this->router->execute(['action' => 'create', 'resource_type' => 'user', 'data' => ['email' => 'pw@example.test', 'password' => 'only-letters']]);
+            $this->assertFalse($created['success']);
+            $this->assertSame('data.password', $created['error']['field'] ?? null, json_encode($created));
+            $this->assertNull(User::findByEmail('pw@example.test'));
+
+            $created = $this->router->execute(['action' => 'create', 'resource_type' => 'user', 'data' => ['email' => 'pw@example.test', 'password' => 'letters-and-1']]);
+            $this->assertTrue($created['success'], json_encode($created));
+
+            $updated = $this->router->execute(['action' => 'update', 'resource_type' => 'user', 'email' => 'pw@example.test', 'data' => ['password' => 'short-1']]);
+            $this->assertFalse($updated['success']);
+            $this->assertSame('data.password', $updated['error']['field'] ?? null, json_encode($updated));
+            $this->assertTrue(Hash::check('letters-and-1', (string) User::findByEmail('pw@example.test')->password()));
+        } finally {
+            Password::$defaultCallback = null;
+        }
     }
 
     public function test_get_user_by_email(): void
