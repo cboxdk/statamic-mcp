@@ -102,6 +102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Entry `create` and `update` over HTTP keep the author as the Control Panel does for a caller without the collection's "edit other authors" permission: `create` makes the caller the author and `update` keeps the stored one, whatever `data.author` says.
 - Reauthorize entry, term and global snapshots before approval/idempotency replay, including site and entry-author restrictions on deleted-record receipts. Navigation writes authorize every supplied site's tree before saving anything; reads and stored receipts omit inaccessible trees.
 - Token migration inspects pending OAuth codes and refresh tokens independently of access tokens and revokes unsafe owner/client grants across rotation. Scope narrowing compares the planned scopes atomically with the store mutation, so a concurrent removal cannot be undone.
 - Blueprint denied-field filtering covers full definitions, selected subtrees, lists and format specs, including configuration defaults embedded by prompts. Localization honors an explicit `data.published=false`, including when the source is published and the caller could publish.

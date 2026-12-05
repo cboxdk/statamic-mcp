@@ -159,6 +159,45 @@ class EntryPolicyBoundaryTest extends TestCase
         $this->assertSame('Edited by owner', Entry::find($entryId)->get('title'));
     }
 
+    public function test_without_the_other_authors_permission_the_author_is_the_caller(): void
+    {
+        $other = User::make()->id('other-' . bin2hex(random_bytes(4)))->email(bin2hex(random_bytes(4)) . '@example.test');
+        $other->save();
+        $caller = $this->actAs(["create {$this->collectionHandle} entries", "edit {$this->collectionHandle} entries"]);
+
+        // Create: the author is the caller, whatever data.author says (EntriesController::store).
+        $created = $this->router->execute([
+            'action' => 'create',
+            'collection' => $this->collectionHandle,
+            'data' => ['title' => 'Mine', 'author' => $other->id()],
+        ]);
+        $this->assertTrue($created['success'], json_encode($created));
+        $entryId = $created['data']['entry']['id'];
+        $this->assertSame($caller->id(), Entry::find($entryId)->get('author'));
+
+        // Update: the stored author stays (EntriesController::update).
+        $updated = $this->router->execute([
+            'action' => 'update',
+            'collection' => $this->collectionHandle,
+            'id' => $entryId,
+            'data' => ['title' => 'Still mine', 'author' => $other->id()],
+        ]);
+        $this->assertTrue($updated['success'], json_encode($updated));
+        $this->assertSame('Still mine', Entry::find($entryId)->get('title'));
+        $this->assertSame($caller->id(), Entry::find($entryId)->get('author'));
+
+        // The local stdio operator is trusted and sets the author freely.
+        config(['statamic.mcp.security.force_web_mode' => false]);
+        $local = $this->router->execute([
+            'action' => 'update',
+            'collection' => $this->collectionHandle,
+            'id' => $entryId,
+            'data' => ['author' => $other->id()],
+        ]);
+        $this->assertTrue($local['success'], json_encode($local));
+        $this->assertSame($other->id(), Entry::find($entryId)->get('author'));
+    }
+
     public function test_super_admin_may_update_any_entry(): void
     {
         $owner = User::make()->id('owner-' . bin2hex(random_bytes(4)))->email(bin2hex(random_bytes(4)) . '@example.test');

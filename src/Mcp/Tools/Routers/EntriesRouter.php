@@ -737,6 +737,11 @@ class EntriesRouter extends BaseRouter
         if (! $blueprint) {
             return $this->createErrorResponse('Cannot create entry: Blueprint not found for this collection. A blueprint is required for data validation.', code: ErrorCode::NotFound)->toArray();
         }
+        // Without the right to edit other authors' entries, the caller is the
+        // author, as in EntriesController::store. The stdio operator is trusted.
+        if (($user = $this->authorLockedUser($collection, $blueprint)) !== null) {
+            $data['author'] = [$user->id()];
+        }
         // Strip entry-level metadata and coerce values to expected types
         $data = $this->sanitizeIncomingFieldData($blueprint, $data);
 
@@ -1225,6 +1230,10 @@ class EntriesRouter extends BaseRouter
         if (! $blueprint) {
             return $this->createErrorResponse('Cannot update entry: Blueprint not found. A blueprint is required for data validation.', code: ErrorCode::NotFound)->toArray();
         }
+        // The stored author stays, as in EntriesController::update.
+        if ($this->authorLockedUser($entry->collection(), $blueprint) !== null) {
+            unset($data['author']);
+        }
         if (! empty($data)) {
             if (($arguments['merge_sets'] ?? false) === true) {
                 try {
@@ -1560,6 +1569,20 @@ class EntriesRouter extends BaseRouter
         }
 
         return null;
+    }
+
+    /**
+     * The HTTP caller who may not set another author on this blueprint's
+     * entries (Statamic's `edit-other-authors-entries`), or null.
+     */
+    private function authorLockedUser(\Statamic\Contracts\Entries\Collection $collection, Blueprint $blueprint): ?\Statamic\Contracts\Auth\User
+    {
+        if (! McpContext::isWebRequest()) {
+            return null;
+        }
+        $user = User::current();
+
+        return $user !== null && $user->cant('edit-other-authors-entries', [EntryContract::class, $collection, $blueprint]) ? $user : null;
     }
 
     /**
