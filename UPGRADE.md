@@ -309,8 +309,8 @@ contain other client configuration secrets; keep them out of version control.
 - A refused, missing or malformed resource read is a JSON-RPC error (`-32602`, HTTP 400)
   with `error.data.code` (`NOT_FOUND`, `PERMISSION_DENIED`, `INVALID_URI` or a tool error
   code), not a `{"success":false}` body.
-- Entry writes by id no longer fall back to the default site. Without `site`,
-  `update`/`delete`/`publish`/`unpublish` and the revision actions act on the entry the
+- Entry `get` and writes by id no longer fall back to the default site. Without `site`,
+  `get`/`update`/`delete`/`publish`/`unpublish` and the revision actions act on the entry the
   id names; pass `site` to target another localization. With `site` they act on that
   localization, or answer `NOT_FOUND` if there is none.
 - System `search` reports `total` as a lower bound while `next_cursor` is set. With

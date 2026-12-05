@@ -69,6 +69,21 @@ it('publishes, unpublishes and deletes only the localization in the named site',
         ->and(Entry::find('ts-nl'))->not->toBeNull();
 });
 
+it('gets exactly the localization the id names when no site is given, so its version fits the write', function () {
+    $got = ts(['action' => 'get', 'id' => 'ts-en']);
+
+    expect($got['success'])->toBeTrue(json_encode($got))
+        ->and($got['data']['entry']['id'])->toBe('ts-en')
+        ->and($got['data']['entry']['site'])->toBe('en');
+
+    $updated = ts(['action' => 'update', 'id' => 'ts-en', 'expected_version' => $got['data']['entry']['version'], 'data' => ['title' => 'Home edited']]);
+    expect($updated['success'])->toBeTrue(json_encode($updated))
+        ->and(Entry::find('ts-en')->get('title'))->toBe('Home edited');
+
+    // Slug lookups still read the default site.
+    expect(ts(['action' => 'get', 'slug' => 'thuis'])['data']['entry']['id'])->toBe('ts-nl');
+});
+
 it('refuses a site the entry has no localization in', function () {
     Entry::find('ts-en')->delete();
 

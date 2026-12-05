@@ -159,7 +159,7 @@ class EntriesRouter extends BaseRouter
 
             'site' => JsonSchema::string()
                 ->description(
-                    'Site handle, e.g. en; defaults to the default site. For localize: the target site.'
+                    'Site handle, e.g. en; defaults to the default site, or by id to the entry\'s own. For localize: the target site.'
                 ),
 
             'data' => JsonSchema::object()
@@ -593,8 +593,10 @@ class EntriesRouter extends BaseRouter
         if ($entry === null) {
             return $this->missingResource('Entry', $identifier, $key)->toArray();
         }
-        // Get entry for specific site if needed
-        if ($entry->site()->handle() !== $site) {
+        // By id without a site, return exactly the entry the id names, as the
+        // writes do (resolveTargetEntry), so its version fits the next write.
+        $siteNamed = is_string($arguments['site'] ?? null) && $arguments['site'] !== '';
+        if ($entry->site()->handle() !== $site && ($id === '' || $siteNamed)) {
             $localizedEntry = $entry->in($site);
             if (! $localizedEntry) {
                 return $this->createErrorResponse("Entry not available in site: {$site}", code: ErrorCode::NotFound, field: 'site')->toArray();
