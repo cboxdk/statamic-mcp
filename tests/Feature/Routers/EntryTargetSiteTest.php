@@ -7,7 +7,6 @@ use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Facades\Site;
-use Statamic\Facades\Stache;
 
 /*
  * An id-addressed write acts on one record: the localization in `site` when
@@ -33,8 +32,6 @@ beforeEach(function () {
         ->data(['title' => 'Thuis'])->published(false);
     $origin->save();
     $origin->makeLocalization('en')->id('ts-en')->slug('home')->data(['title' => 'Home'])->published(false)->save();
-
-    Stache::refresh();
 });
 
 function ts(array $arguments): array
