@@ -6,6 +6,7 @@ namespace Cboxdk\StatamicMcp\OAuth;
 
 use Cboxdk\StatamicMcp\Actions\ActionEffect;
 use Cboxdk\StatamicMcp\Actions\CapabilityRegistry;
+use Cboxdk\StatamicMcp\Auth\ScopeAvailability;
 use Cboxdk\StatamicMcp\Auth\TokenScope;
 use Cboxdk\StatamicMcp\Mcp\ExtraTools;
 use Cboxdk\StatamicMcp\Mcp\Prompts\ContentWorkflowPrompt;
@@ -19,8 +20,14 @@ final class ScopeChallenge
     /** @return list<string> */
     public static function initialScopes(): array
     {
-        return array_values(array_filter(['blueprints:read', 'entries:read'],
-            fn (string $scope): bool => (bool) config('statamic.mcp.tools.' . explode(':', $scope)[0] . '.enabled', true)));
+        // Every scope a grant can carry, so a client that requests what the
+        // challenge or the resource metadata names (MCP's scope selection)
+        // is offered all of it at consent. Consent still preselects only
+        // oauth.default_scopes and leaves delete and admin unticked; `*` is
+        // left out because requesting it preselects everything the user has.
+        return array_values(array_filter(app(ScopeAvailability::class)->advertised(),
+            fn (string $scope): bool => $scope !== TokenScope::FullAccess->value
+                && (bool) config('statamic.mcp.tools.' . explode(':', $scope)[0] . '.enabled', true)));
     }
 
     /** @return list<string> */

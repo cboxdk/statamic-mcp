@@ -97,11 +97,13 @@ Add to `.mcp.json` in your project root or `~/.claude.json` for global access:
 
 ### OAuth write access
 
-The initial OAuth grant requests only `blueprints:read` and `entries:read`.
-Tools outside the grant are hidden, so Claude cannot call the missing write tool
-to trigger a permission request. To enable entry editing, including setting the
-`published` flag, merge this OAuth server block into your configuration instead
-of the token-based block:
+The server advertises every scope it can grant, so a client without a pinned
+scope list is offered all of them at consent. Only read access is preselected;
+tick the write, publish, delete or admin access you want. Tools outside the grant
+are hidden, so a client cannot call a missing write tool to trigger a permission
+request later: choose write access at consent. To pin exactly what Claude Code
+requests, merge this OAuth server block into your configuration instead of the
+token-based block:
 
 ```json
 {

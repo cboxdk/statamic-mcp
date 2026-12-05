@@ -6,6 +6,7 @@ namespace Cboxdk\StatamicMcp\Tests\Feature\OAuth;
 
 use Cboxdk\StatamicMcp\OAuth\Contracts\OAuthDriver;
 use Cboxdk\StatamicMcp\OAuth\OAuthClient;
+use Cboxdk\StatamicMcp\OAuth\ScopeChallenge;
 use Cboxdk\StatamicMcp\Tests\TestCase;
 use Illuminate\Testing\TestResponse;
 use Statamic\Facades\User;
@@ -79,6 +80,18 @@ class ConsentScreenDisclosureTest extends TestCase
             $this->assertContains('users:admin', array_column($props['scopes'], 'value'));
             $this->assertSame('user@example.com', $props['userName']);
         }
+    }
+
+    public function test_a_client_requesting_the_advertised_scopes_is_offered_writes_but_preselected_reads(): void
+    {
+        $props = $this->authorize(implode(' ', ScopeChallenge::initialScopes()))->assertOk()->viewData('page')['props'];
+
+        $offered = array_column($props['scopes'], 'value');
+        $this->assertContains('entries:write', $offered);
+        $this->assertContains('entries:delete', $offered);
+        $this->assertContains('entries:read', $props['defaultScopes']);
+        $this->assertNotContains('entries:write', $props['defaultScopes']);
+        $this->assertNotContains('entries:delete', $props['defaultScopes']);
     }
 
     public function test_the_consent_screen_cannot_be_framed(): void

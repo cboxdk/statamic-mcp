@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.2] - 2026-12-05
+
+### Fixed
+
+- OAuth clients can be granted write access. The 401 challenge and the protected-resource metadata named only `blueprints:read` and `entries:read`, clients request what those name, and consent offers only what was requested, so a client such as Amp could never get write, publish, delete or admin access. Both now name every grantable scope except `*`. Consent still preselects only `oauth.default_scopes`, and delete and admin always need an explicit choice.
+
 ## [4.0.1] - 2026-12-05
 
 ### Fixed
@@ -955,6 +961,7 @@ straight to the fix. Thanks to @JorisOrangeStudio and @revans-premier-education.
 - Laravel MCP v0.2.0 integration
 - Comprehensive test suite
 
+[4.0.2]: https://github.com/cboxdk/statamic-mcp/compare/v4.0.1...v4.0.2
 [4.0.1]: https://github.com/cboxdk/statamic-mcp/compare/v4.0.0...v4.0.1
 [4.0.0]: https://github.com/cboxdk/statamic-mcp/compare/v3.7.0...v4.0.0
 [3.7.0]: https://github.com/cboxdk/statamic-mcp/compare/v3.6.3...v3.7.0

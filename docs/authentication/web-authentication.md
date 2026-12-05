@@ -94,13 +94,15 @@ OAuth metadata is available at:
 
 The protected-resource document is also available at
 `/.well-known/oauth-protected-resource/mcp/statamic` (substitute your configured MCP
-path). This is the URL sent in `WWW-Authenticate`. It advertises minimal initial
-read scopes; authorization-server metadata advertises all available scopes.
+path). This is the URL sent in `WWW-Authenticate`. It advertises every scope a
+grant can carry (not `*`), so a client that requests what it lists is offered all
+of them at consent. Consent preselects only `oauth.default_scopes`; delete and
+admin scopes always need an explicit tick.
 
 ### Requesting additional access
 
 An unauthenticated request returns HTTP 401 with a Bearer challenge containing
-`resource_metadata` and initial or action-specific `scope`. A valid token missing
+`resource_metadata` and every grantable `scope`. A valid token missing
 scopes returns HTTP 403 with `error="insufficient_scope"` and the complete required
 scope set. For a batch sent through `execute_tools`, all required scopes are checked
 before any member executes. Prompts and blueprint resources receive scope challenges
