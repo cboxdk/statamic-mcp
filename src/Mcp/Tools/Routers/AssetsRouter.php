@@ -717,7 +717,12 @@ class AssetsRouter extends BaseRouter
         }
         $this->persistStatamic(fn () => $disk->copy($asset->path(), $newPath));
         $newAsset = $asset->container()->makeAsset($newPath);
-        $newAsset->data($asset->data()->all());
+        // As DuplicateAsset: drop fields marked `duplicate: false` and record
+        // where the copy came from.
+        $newAsset->data($asset->data()
+            ->except($asset->blueprint()->fields()->all()->reject->shouldBeDuplicated()->keys())
+            ->merge(['duplicated_from' => $asset->id()])
+            ->all());
         $this->persistStatamic(fn () => $newAsset->save());
         // Clear caches
         $this->clearCachesAfterWrite(['stache']);

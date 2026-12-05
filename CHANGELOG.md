@@ -202,6 +202,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A user may `update` their own profile without `edit users`, as Statamic's `UserPolicy` allows; roles, groups and super stay out of reach, and their own email or password still needs `data.current_password` over HTTP. The token still needs `users:admin`.
 - User `update` with `data.super: false` removes super admin status instead of ignoring it. As in the Control Panel only a super admin may, and never from themselves.
 - Asset `create` and `update` validate `data` against the container's blueprint and store it processed by the fieldtypes, as the Control Panel does; an invalid value is refused with `VALIDATION` and nothing is saved. `create` checks only the fields it is given. Keys the blueprint does not define are stored as given.
+- Asset `copy` leaves out fields marked `duplicate: false` and records `duplicated_from`, as Statamic's Duplicate action does.
 
 ## [3.7.0] - 2026-11-26
 

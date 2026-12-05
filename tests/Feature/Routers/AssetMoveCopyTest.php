@@ -14,6 +14,7 @@ use Statamic\Events\AssetDeleting;
 use Statamic\Events\AssetSaving;
 use Statamic\Facades\Asset;
 use Statamic\Facades\AssetContainer;
+use Statamic\Facades\Blueprint;
 use Statamic\Facades\File;
 
 /**
@@ -123,6 +124,24 @@ class AssetMoveCopyTest extends TestCase
         $this->assertTrue(Storage::disk('assets')->exists('hero.txt'));
         $this->assertSame('hero', Storage::disk('assets')->get('copies/hero-copy.txt'));
         $this->assertSame('A hero', Asset::find('images::copies/hero-copy.txt')?->get('alt'));
+    }
+
+    public function test_copy_drops_fields_not_duplicated_and_records_its_source(): void
+    {
+        Blueprint::make('images')->setNamespace('assets')->setContents(['fields' => [
+            ['handle' => 'alt', 'field' => ['type' => 'text']],
+            ['handle' => 'licence_id', 'field' => ['type' => 'text', 'duplicate' => false]],
+        ]])->save();
+        Asset::find('images::hero.txt')->set('licence_id', 'L-1')->save();
+
+        $result = $this->relocate('copy', 'hero-copy.txt');
+
+        $this->assertTrue($result['success'], json_encode($result['errors'] ?? []));
+        $copy = Asset::find('images::hero-copy.txt');
+        $this->assertSame('A hero', $copy?->get('alt'));
+        $this->assertNull($copy?->get('licence_id'));
+        $this->assertSame('images::hero.txt', $copy?->get('duplicated_from'));
+        $this->assertSame('L-1', Asset::find('images::hero.txt')?->get('licence_id'));
     }
 
     public function test_copy_refuses_to_overwrite(): void
