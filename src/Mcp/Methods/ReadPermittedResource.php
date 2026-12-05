@@ -28,6 +28,12 @@ use Throwable;
  */
 final class ReadPermittedResource extends ReadResource
 {
+    /**
+     * The refusals that mean "this URI names nothing you can read". Any other
+     * failure (INTERNAL, an unknown or missing code) is the server's, -32603.
+     */
+    private const REFUSALS = ['INVALID_URI', 'NOT_FOUND', 'FORBIDDEN', 'PERMISSION_DENIED', 'SCOPE_MISSING', 'VALIDATION'];
+
     protected function callHandler(callable $handler, JsonRpcRequest $request): mixed
     {
         try {
@@ -37,7 +43,8 @@ final class ReadPermittedResource extends ReadResource
 
             throw new JsonRpcException(
                 $refused->getMessage(),
-                ErrorCode::INVALID_PARAMS->value,
+                in_array($refused->details['code'] ?? null, self::REFUSALS, true)
+                    ? ErrorCode::INVALID_PARAMS->value : ErrorCode::INTERNAL_ERROR->value,
                 $request->id,
                 [...(is_string($uri) ? ['uri' => $uri] : []), ...$refused->details],
             );

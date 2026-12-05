@@ -155,6 +155,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The `read_only` installation profile refused blueprint `scan`, `types` and `validate`, which only read.
 - Users who may edit roles or user groups are offered `users:read`, which the role and group reads need.
+- A resource read that failed on the server answered -32602 (invalid params) like a refusal. Only not-found, forbidden, missing-scope and validation refusals are -32602 now; any other failure is -32603.
 - A write that landed but whose response was over `security.max_response_size` was reported as a failure, so a retry wrote it twice. It now answers success with the record's identifying fields and `response_truncated: true`.
 - The MCP Admin page answered 500 when `STATAMIC_MCP_RATE_LIMIT_MAX` (or another number) came from `.env` as a string in a config published before v4.
 - `content_validate` failed on a site without taxonomies, and on an unknown or denied taxonomy or collection; it now validates nothing there.
