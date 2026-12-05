@@ -6,7 +6,7 @@
             {{ __('statamic-mcp::cp.approvals_help') }}
         </ui-description>
 
-        <ui-card v-if="pushKey && pushSupported && pushState !== 'on' && pushState !== 'checking'">
+        <ui-card v-if="pushKey && pushSupported && pushState !== 'on'">
             <div class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="text-sm">
                     <div class="font-semibold">{{ __('statamic-mcp::cp.notification_heading') }}</div>
@@ -76,7 +76,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref } from 'vue';
 
 const props = defineProps({
     approvals: { type: Array, default: () => [] },
@@ -87,19 +87,10 @@ const props = defineProps({
 
 // Web push needs all three; without them the offer is a button that cannot work.
 const pushSupported = 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
-const pushState = ref(pushSupported && Notification.permission === 'denied' ? 'blocked' : 'checking');
-
-onMounted(async () => {
-    if (!props.pushKey || !pushSupported || pushState.value === 'blocked') return;
-    try {
-        // A browser that already subscribed has nothing to enable.
-        const registration = await navigator.serviceWorker.getRegistration(Statamic.$config.get('cpUrl') + '/mcp/approvals/');
-        const subscription = await registration?.pushManager.getSubscription();
-        pushState.value = subscription && Notification.permission === 'granted' ? 'on' : null;
-    } catch {
-        pushState.value = null;
-    }
-});
+// The offer stays even when this browser already holds a subscription: it may
+// belong to another CP user, or the server may have dropped it, and the server
+// does not say which endpoints it keeps. Enabling again reuses the subscription.
+const pushState = ref(pushSupported && Notification.permission === 'denied' ? 'blocked' : null);
 
 function urlBase64ToUint8Array(base64) {
     const padded = (base64 + '='.repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
