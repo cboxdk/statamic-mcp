@@ -6,6 +6,7 @@ namespace Cboxdk\StatamicMcp\Tests\Feature\Routers;
 
 use Cboxdk\StatamicMcp\Mcp\Tools\Routers\UsersRouter;
 use Cboxdk\StatamicMcp\Tests\TestCase;
+use Statamic\Facades\User;
 
 class UsersRouterTest extends TestCase
 {
@@ -64,6 +65,31 @@ class UsersRouterTest extends TestCase
             $this->assertSame($read['data'][$type]['version'], $deleted['data'][$type]['version']);
             $this->assertSame('Changed', $deleted['data'][$type][$type === 'user' ? 'name' : 'title']);
         }
+    }
+
+    public function test_an_email_another_user_has_is_refused_and_both_accounts_survive(): void
+    {
+        User::make()->id('user-a')->email('a@example.test')->makeSuper()->save();
+        User::make()->id('user-b')->email('b@example.test')->save();
+
+        $updated = $this->router->execute(['action' => 'update', 'resource_type' => 'user', 'id' => 'user-b', 'data' => ['email' => 'a@example.test', 'name' => 'Taken']]);
+        $this->assertFalse($updated['success']);
+        $this->assertSame('VALIDATION', $updated['error']['code'] ?? $updated['code'] ?? null, json_encode($updated));
+        $this->assertStringContainsString('already exists', $updated['errors'][0]);
+
+        $created = $this->router->execute(['action' => 'create', 'resource_type' => 'user', 'data' => ['email' => 'a@example.test']]);
+        $this->assertFalse($created['success']);
+        $this->assertStringContainsString('already exists', $created['errors'][0]);
+
+        $a = User::find('user-a');
+        $b = User::find('user-b');
+        $this->assertNotNull($a);
+        $this->assertTrue($a->isSuper());
+        $this->assertSame('a@example.test', $a->email());
+        $this->assertNotNull($b);
+        $this->assertSame('b@example.test', $b->email());
+        $this->assertNull($b->get('name'));
+        $this->assertSame('user-a', User::findByEmail('a@example.test')?->id());
     }
 
     public function test_get_user_by_email(): void

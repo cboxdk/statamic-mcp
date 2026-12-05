@@ -281,14 +281,23 @@ trait HandlesUsers
                 return $this->createErrorResponse('Changing your own email or password needs your current password in data.current_password. Nothing was saved.')->toArray();
             }
         }
+        if (isset($data['email']) && is_string($data['email'])) {
+            if (filter_var($data['email'], FILTER_VALIDATE_EMAIL) === false) {
+                return $this->createErrorResponse("Invalid email format: {$data['email']}")->toArray();
+            }
+            // Users are stored by email on the file driver: saving this one
+            // under another user's email overwrites that account. Statamic's
+            // UsersController refuses it with UniqueUserValue(except: id).
+            $existing = User::findByEmail($data['email']);
+            if ($existing !== null && $existing->id() !== $user->id()) {
+                return $this->createErrorResponse("User with email '{$data['email']}' already exists. Nothing was saved.", field: 'data.email')->toArray();
+            }
+        }
         // Update user data — only whitelisted fields allowed
         if (isset($data['name'])) {
             $user->set('name', $data['name']);
         }
         if (isset($data['email']) && is_string($data['email'])) {
-            if (filter_var($data['email'], FILTER_VALIDATE_EMAIL) === false) {
-                return $this->createErrorResponse("Invalid email format: {$data['email']}")->toArray();
-            }
             $user->email($data['email']);
         }
         if (isset($data['password']) && is_string($data['password'])) {
