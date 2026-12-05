@@ -282,6 +282,29 @@ class EntriesRouterTest extends TestCase
         $this->assertEquals('auto-slug-generation-test', $result['data']['entry']['slug']);
     }
 
+    public function test_create_follows_the_collection_default_publish_state(): void
+    {
+        Collection::find($this->collectionHandle)->defaultPublishState(false)->save();
+
+        $draft = $this->router->execute([
+            'action' => 'create',
+            'collection' => $this->collectionHandle,
+            'data' => ['title' => 'Default Draft'],
+        ]);
+        $this->assertTrue($draft['success'], json_encode($draft));
+        $this->assertFalse($draft['data']['entry']['published']);
+        $this->assertFalse(Entry::find($draft['data']['entry']['id'])->published());
+
+        // An explicit published still wins.
+        $published = $this->router->execute([
+            'action' => 'create',
+            'collection' => $this->collectionHandle,
+            'data' => ['title' => 'Explicitly Published', 'published' => true],
+        ]);
+        $this->assertTrue($published['success'], json_encode($published));
+        $this->assertTrue(Entry::find($published['data']['entry']['id'])->published());
+    }
+
     /**
      * Regression for https://github.com/cboxdk/statamic-mcp/issues/27.
      *

@@ -657,9 +657,11 @@ class EntriesRouter extends BaseRouter
         if ($policyError = $this->authorizeEntrySite($site)) {
             return $policyError;
         }
+        // Without data.published, the collection decides, as in the CP's create form.
         $entry = Entry::make()
             ->collection($collection)
-            ->locale($site);
+            ->locale($site)
+            ->published((bool) $collection->defaultPublishState());
         // Set slug from arguments (or data, for callers that send it as a
         // field value) or generate from title. Slug is an entry property,
         // not a data key, so it never stays in $data.

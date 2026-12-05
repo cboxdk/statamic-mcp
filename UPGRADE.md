@@ -313,6 +313,8 @@ contain other client configuration secrets; keep them out of version control.
   `get`/`update`/`delete`/`publish`/`unpublish` and the revision actions act on the entry the
   id names; pass `site` to target another localization. With `site` they act on that
   localization, or answer `NOT_FOUND` if there is none.
+- Entry `create` without `data.published` follows the collection's default publish state
+  (`default_status`) instead of always publishing. Send `data.published: true` to publish.
 - System `search` reports `total` as a lower bound while `next_cursor` is set. With
   `catalog.searchable` on, size `rate_limit.max_attempts` for calls, not requests.
 - `tools/list` shows only what the token can use. A fresh v4 config lists every
