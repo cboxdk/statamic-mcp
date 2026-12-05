@@ -61,7 +61,7 @@ class ActionCoverageInventoryTest extends TestCase
             $this->assertArrayHasKey($domain, self::READS, "No inventory row for the '{$domain}' tool.");
             $types = array_keys($this->invoke($router, 'getTypes')) ?: [null];
 
-            foreach (array_keys($this->invoke($router, 'getActions')) as $action) {
+            foreach (array_keys($this->invoke($router, 'actionSummaries')) as $action) {
                 $seen[$domain][] = $action;
                 $write = ! in_array($action, self::READS[$domain], true);
 

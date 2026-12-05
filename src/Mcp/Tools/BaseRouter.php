@@ -101,9 +101,18 @@ abstract class BaseRouter extends BaseStatamicTool
      * action is classified: scopes, resource policy mode, idempotency,
      * approvals and the schema's action list all read it.
      *
+     * Not abstract on purpose: a v3 router declares a protected getActions()
+     * instead, and an abstract method here would make loading it a fatal
+     * error at boot. ExtraTools refuses such a router when it is registered.
+     *
      * @return list<RouterAction>
      */
-    abstract protected function actions(): array;
+    protected function actions(): array
+    {
+        throw new \LogicException(static::class . ' declares no actions(). Since v4 a router declares each action in '
+            . 'protected function actions(): array as RouterAction::read|edit|publish|delete|admin(...), '
+            . 'replacing the v3 getActions(); see docs/extending/tools.md.');
+    }
 
     /** @var array<string, RouterAction>|null */
     private ?array $declaredActions = null;
@@ -175,7 +184,7 @@ abstract class BaseRouter extends BaseStatamicTool
      *
      * @return array<string, string>
      */
-    public function getActions(): array
+    public function actionSummaries(): array
     {
         $actions = [];
         foreach ($this->declaredActions() as $action) {

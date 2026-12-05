@@ -13,6 +13,7 @@ use Cboxdk\StatamicMcp\Tests\Fixtures\ExtraTools\KeywordedExtraRouter;
 use Cboxdk\StatamicMcp\Tests\Fixtures\ExtraTools\PermissionedExtraRouter;
 use Cboxdk\StatamicMcp\Tests\Fixtures\ExtraTools\SystemScopedExtraRouter;
 use Cboxdk\StatamicMcp\Tests\Fixtures\ExtraTools\UnscopedExtraRouter;
+use Cboxdk\StatamicMcp\Tests\Fixtures\ExtraTools\V3ShapedRouter;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,6 +23,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\ToolSearch;
 use Statamic\Facades\Role;
 use Statamic\Facades\User;
+use Symfony\Component\Process\Process;
 
 uses(RefreshDatabase::class);
 
@@ -286,6 +288,24 @@ it('refuses a config entry that is not a router', function () {
 
     ExtraTools::all();
 })->throws(InvalidArgumentException::class);
+
+it('refuses a v3-shaped router with a reason instead of a fatal error at boot', function () {
+    // A protected getActions() clashing with a public parent method is a
+    // compile-time fatal nothing can catch, so load the class in a child first.
+    $load = new Process([PHP_BINARY, '-r', 'require "vendor/autoload.php"; echo class_exists(' . var_export(V3ShapedRouter::class, true) . ') ? "loaded" : "missing";'],
+        dirname(__DIR__, 2));
+    $load->run();
+    expect(trim($load->getOutput()))->toBe('loaded', $load->getErrorOutput() . $load->getOutput());
+
+    expect(fn () => StatamicMcpServer::registerTool(V3ShapedRouter::class))
+        ->toThrow(InvalidArgumentException::class, 'actions()');
+
+    config()->set('statamic.mcp.extra_tools', [V3ShapedRouter::class]);
+    expect(fn () => ExtraTools::all())->toThrow(InvalidArgumentException::class, 'RouterAction');
+
+    expect(fn () => app(V3ShapedRouter::class)->declaredActions())
+        ->toThrow(LogicException::class, V3ShapedRouter::class);
+});
 
 it('refuses every token for an extra tool whose domain has no scope', function () {
     StatamicMcpServer::registerTool(UnscopedExtraRouter::class);

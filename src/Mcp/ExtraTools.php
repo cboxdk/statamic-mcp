@@ -157,5 +157,13 @@ final class ExtraTools
                 . ', so the token scope, permission, resource policy and audit checks apply to it.'
             );
         }
+        // A v3 router (getActions(), no actions()) loads, but every call would fail.
+        if ((new \ReflectionMethod($class, 'actions'))->getDeclaringClass()->getName() === BaseRouter::class) {
+            throw new InvalidArgumentException(
+                "MCP extra tool [{$class}] declares no actions(). Since v4 a router declares each action in "
+                . 'protected function actions(): array as RouterAction::read|edit|publish|delete|admin(...), '
+                . 'replacing the v3 getActions(); see docs/extending/tools.md.'
+            );
+        }
     }
 }
