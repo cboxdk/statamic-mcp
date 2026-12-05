@@ -159,7 +159,7 @@ class BlueprintsRouter extends BaseRouter
             'replace_fields' => JsonSchema::boolean()
                 ->description('For update: replace all fields in tab, or all tabs when tab is omitted. Keeps tab and section metadata. Default false.'),
             'include_details' => JsonSchema::boolean()
-                ->description('Include field type and configuration details in response. Default: false for list, true for get'),
+                ->description('Include field type and configuration details in response. Default: false. list and scan only.'),
             'include_fields' => JsonSchema::boolean()
                 ->description('Only applies to list. Include field handle/type/display in list response. Default: true.'),
             'limit' => JsonSchema::integer()
