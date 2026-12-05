@@ -256,7 +256,8 @@ trait HandlesUsers
      */
     private function updateUser(array $arguments): array
     {
-        if (! $this->hasPermission('edit', 'users')) {
+        // Statamic's UserPolicy::edit lets users edit their own profile.
+        if (! $this->targetsCaller($arguments) && ! $this->hasPermission('edit', 'users')) {
             return $this->createErrorResponse('Permission denied: Cannot update users', code: ErrorCode::Forbidden)->toArray();
         }
         $id = is_string($arguments['id'] ?? null) ? $arguments['id'] : null;
@@ -537,6 +538,28 @@ trait HandlesUsers
                 'role_removed' => $roleHandle,
             ],
         ];
+    }
+
+    /**
+     * Whether the user named by id (or else email) is the caller, as the
+     * user handlers resolve it.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    private function targetsCaller(array $arguments): bool
+    {
+        /** @var \Statamic\Contracts\Auth\User|null $caller */
+        $caller = auth()->user();
+        if ($caller === null) {
+            return false;
+        }
+        $id = is_string($arguments['id'] ?? null) && $arguments['id'] !== '' ? $arguments['id'] : null;
+        if ($id !== null) {
+            return $id === (string) $caller->id();
+        }
+        $email = is_string($arguments['email'] ?? null) ? $arguments['email'] : null;
+
+        return $email !== null && $email !== '' && $email === $caller->email();
     }
 
     /**

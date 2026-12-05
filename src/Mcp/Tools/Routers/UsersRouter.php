@@ -135,7 +135,10 @@ class UsersRouter extends BaseRouter
             return match ($action) {
                 'list', 'get', 'search' => ['view users'],
                 'create' => ['create users'],
-                'update', 'activate', 'deactivate' => ['edit users'],
+                // Users may edit their own profile (UserPolicy::edit); the
+                // handler still refuses roles, groups and super for them.
+                'update' => $this->targetsCaller($arguments) ? ['access cp'] : ['edit users'],
+                'activate', 'deactivate' => ['edit users'],
                 'assign_role', 'remove_role' => ['assign roles'],
                 'delete' => ['delete users'],
                 default => ['super'],

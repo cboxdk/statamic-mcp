@@ -198,6 +198,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Global set `list` required `configure globals`, so an editor allowed on one set could get and update it but not list it. Like Statamic's `GlobalSetPolicy::index`, it now needs no fixed permission and lists only the sets the user may edit in the requested site.
 - Global set `get`/`update` and navigation `get`/`update` refused users holding only `configure globals` or `configure navs`, which Statamic's policies admit to every set and navigation. A navigation `get` also accepts `edit {handle} nav`, like `NavPolicy::view`, and such editors are offered `structures:read`.
 - A new user password (`create`, `update`) is checked against the site's `Password::default()` rule, as Statamic's Control Panel does, instead of only a length of 8. Laravel's default rule is still 8 characters.
+- A user may `update` their own profile without `edit users`, as Statamic's `UserPolicy` allows; roles, groups and super stay out of reach, and their own email or password still needs `data.current_password` over HTTP. The token still needs `users:admin`.
 
 ## [3.7.0] - 2026-11-26
 

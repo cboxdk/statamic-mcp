@@ -122,4 +122,35 @@ class UserPrivilegeBoundaryTest extends TestCase
         $this->assertFalse($result['success']);
         $this->assertStringContainsString('assign roles', strtolower((string) ($result['errors'][0] ?? '')));
     }
+
+    public function test_a_user_may_edit_their_own_profile_but_not_raise_their_own_authority(): void
+    {
+        Role::make()->handle('elevated')->title('Elevated')->permissions(['access cp', 'super'])->save();
+        $other = User::make()->id('other-1')->email('other@example.test');
+        $other->save();
+        $me = $this->actAs([]);
+
+        $own = (new UsersRouter)->execute([
+            'action' => 'update', 'resource_type' => 'user', 'id' => (string) $me->id(),
+            'data' => ['name' => 'Myself'],
+        ]);
+        $this->assertTrue($own['success'], json_encode($own));
+        $this->assertSame('Myself', User::find($me->id())->get('name'));
+
+        $super = (new UsersRouter)->execute([
+            'action' => 'update', 'resource_type' => 'user', 'id' => (string) $me->id(),
+            'data' => ['super' => true, 'roles' => ['elevated'], 'groups' => ['admins']],
+        ]);
+        $this->assertFalse($super['success']);
+        $fresh = User::find($me->id());
+        $this->assertFalse($fresh->isSuper());
+        $this->assertFalse($fresh->hasRole('elevated'));
+
+        $theirs = (new UsersRouter)->execute([
+            'action' => 'update', 'resource_type' => 'user', 'id' => 'other-1',
+            'data' => ['name' => 'Not mine'],
+        ]);
+        $this->assertFalse($theirs['success']);
+        $this->assertNull(User::find('other-1')->get('name'));
+    }
 }
