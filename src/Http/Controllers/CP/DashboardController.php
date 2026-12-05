@@ -115,7 +115,8 @@ class DashboardController extends CpController
             'auditStatuses' => AuditStatus::options(),
             // The token API refuses these too; the page only stops offering them.
             'canRevoke' => $this->allows('revoke mcp tokens'),
-            'canRevokeOthers' => $this->allows('revoke all mcp tokens'),
+            // TokenController::destroy checks 'revoke mcp tokens' first, so both are needed.
+            'canRevokeOthers' => $this->allows('revoke mcp tokens') && $this->allows('revoke all mcp tokens'),
             'clients' => $this->configGenerator->getAvailableClients(),
             'systemStats' => $this->statsService->getSystemStats(),
             'webEnabled' => (bool) config('statamic.mcp.web.enabled', false),

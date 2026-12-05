@@ -73,6 +73,20 @@ class AdminDashboardTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('canRevokeOthers', true));
     }
 
+    public function test_revoke_all_without_revoke_is_not_offered_delete_on_other_users_tokens(): void
+    {
+        // The token API checks "revoke mcp tokens" before "revoke all mcp tokens",
+        // so the second alone gets a 403; the page must not offer what fails.
+        Role::make('mcp_manager')->permissions(['access cp', 'view mcp dashboard', 'manage all mcp tokens', 'revoke all mcp tokens'])->save();
+        $this->actingAs(tap(User::make()->email('manager@test.com')->assignRole('mcp_manager'))->save());
+        $theirs = app(TokenService::class)->createToken('someone-else', 'Theirs', ['entries:read'])['model'];
+
+        $this->get(cp_route('statamic-mcp.admin'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('canRevoke', false)->where('canRevokeOthers', false));
+        $this->deleteJson(cp_route('statamic-mcp.tokens.destroy', $theirs->id))->assertForbidden();
+    }
+
     public function test_regular_user_is_denied_admin_dashboard(): void
     {
         $response = $this->actingAsUser()
