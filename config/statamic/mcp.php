@@ -74,9 +74,11 @@ return [
     |
     */
     'operations' => [
-        // Store-wide capacity for approvals and idempotent writes. One actor
-        // may hold an eighth of it (at least one) in live records; when the
-        // store is full, expired records are pruned before refusing.
+        // Store-wide capacity for approvals and idempotent writes. Over HTTP one
+        // actor may have an eighth of it open (pending approvals, running writes)
+        // and hold half of it in total (finished keyed writes keep a slot for
+        // retry_seconds). Stdio is not rationed. A full store prunes expired
+        // records before refusing.
         'max_records' => 256,
         'retry_seconds' => 3600,
         // Shared deployments must select DatabaseOperationStore.

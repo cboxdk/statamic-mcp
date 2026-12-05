@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\File;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
+use Statamic\Facades\User;
 
 beforeEach(function () {
     $this->ikDir = sys_get_temp_dir() . '/mcp-idem-router-' . bin2hex(random_bytes(8));
@@ -105,9 +106,12 @@ it('spends a key whose write saved nothing', function () {
         ->and($retry['data']['code'])->toBe('IDEMPOTENCY_KEY_SPENT');
 });
 
-it('answers OPERATION_LIMIT once this caller holds its share of the operation store', function () {
-    // Eight slots: one live record per actor.
-    config(['statamic.mcp.operations.max_records' => 8]);
+it('answers OPERATION_LIMIT once an HTTP caller holds its share of the operation store', function () {
+    // Two slots: one open and one held record per actor.
+    config(['statamic.mcp.operations.max_records' => 2, 'statamic.mcp.security.force_web_mode' => true]);
+    $user = User::make()->id('ik-user')->email('ik@example.test')->makeSuper();
+    $user->save();
+    $this->actingAs($user);
 
     $first = ik(['idempotency_key' => 'limit-0001', 'data' => ['title' => 'First']]);
     $second = ik(['idempotency_key' => 'limit-0002', 'data' => ['title' => 'Second']]);
@@ -116,4 +120,14 @@ it('answers OPERATION_LIMIT once this caller holds its share of the operation st
         ->and($second['success'])->toBeFalse()
         ->and($second['error']['code'] ?? $second['data']['code'] ?? null)->toBe('OPERATION_LIMIT')
         ->and(Entry::find('ik-entry')->get('title'))->toBe('First');
+});
+
+it('does not ration the local stdio operator', function () {
+    // Eight slots: an HTTP actor could hold four.
+    config(['statamic.mcp.operations.max_records' => 8]);
+
+    foreach (['stdio-0001', 'stdio-0002', 'stdio-0003', 'stdio-0004', 'stdio-0005'] as $key) {
+        $result = ik(['idempotency_key' => $key, 'data' => ['title' => $key]]);
+        expect($result['success'])->toBeTrue(json_encode($result));
+    }
 });

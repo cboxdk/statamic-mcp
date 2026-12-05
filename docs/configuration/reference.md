@@ -559,8 +559,10 @@ Do not use it on NFS or mix old/new workers during an upgrade.
 
 `operations.max_records` defaults to 256. Each serialized record is limited to
 3,000,000 bytes; the file backend may also retain one temporary recovery candidate
-per slot. One actor may hold at most an eighth of `max_records` (at least one) in
-live records; past that only that actor gets `OPERATION_LIMIT`. When the store is
+per slot. Over HTTP one actor may have at most an eighth of `max_records` (at least
+one) open (approvals awaiting a decision, keyed writes running) and hold at most half
+in total, since a finished keyed write keeps its slot for `retry_seconds`; past that
+only that actor gets `OPERATION_LIMIT`. The local stdio operator is not rationed. When the store is
 full, expired records are pruned before admission fails. `operations.retry_seconds` defaults to 3600
 and supports 60–86400 seconds. Retry an executed operation using its existing
 prepared handle. Never prepare a replacement merely because a response was lost.

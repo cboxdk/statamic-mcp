@@ -14,12 +14,15 @@ final class DatabaseOperationStore implements OperationStore
     /** Live records one actor may hold: an eighth of the store, at least one. */
     private readonly int $maxPerActor;
 
+    private readonly int $maxHeldPerActor;
+
     public function __construct(private readonly Connection $connection, private readonly int $maxRecords = 256)
     {
         if ($maxRecords < 1) {
             throw new \InvalidArgumentException('Operation capacity must be positive.');
         }
         $this->maxPerActor = max(1, intdiv($maxRecords, 8));
+        $this->maxHeldPerActor = max(1, intdiv($maxRecords, 2));
     }
 
     public function create(Operation $operation): bool
@@ -56,8 +59,8 @@ final class DatabaseOperationStore implements OperationStore
                 // and the per-actor count below.
                 $reserved = $this->connection->table('mcp_operation_capacity')->where('id', 1)
                     ->where('record_count', '<', $this->maxRecords)->increment('record_count');
-                if ($operation->approver !== null && $this->liveRecordsOf($operation->approver) >= $this->maxPerActor) {
-                    throw new OperationLimitReached('This caller has too many pending operations. Let some expire or finish before starting more.');
+                if ($operation->approver !== null && $this->overActorShare($operation->approver)) {
+                    throw new OperationLimitReached('This caller holds its share of operations. Let some be decided, finish or expire before starting more.');
                 }
                 if ($reserved !== 1) {
                     return null;
@@ -77,16 +80,23 @@ final class DatabaseOperationStore implements OperationStore
      * The tag sits in the JSON payload as "approver":"<hex>". A quote inside
      * another JSON string is escaped, so only the real key can match.
      */
-    private function liveRecordsOf(string $actorTag): int
+    private function overActorShare(string $actorTag): bool
     {
         if (! preg_match('/^[a-f0-9]{64}$/D', $actorTag)) {
             throw new \InvalidArgumentException('Invalid operation approver.');
         }
+        $now = now()->getTimestamp();
+        $mine = fn () => $this->connection->table('mcp_operations')->where('payload', 'like', '%"approver":"' . $actorTag . '"%');
 
-        return $this->connection->table('mcp_operations')->where('payload', 'like', '%"approver":"' . $actorTag . '"%')
-            ->where(fn ($query) => $query->where('expires_at', '>', now()->getTimestamp())
-                ->orWhereIn('state', [OperationState::Executing->value, OperationState::OutcomeUnknown->value]))
-            ->count();
+        $open = $mine()->where('expires_at', '>', $now)
+            ->whereIn('state', array_map(fn (OperationState $state): string => $state->value, Operation::OPEN_STATES))->count();
+        if ($open >= $this->maxPerActor) {
+            return true;
+        }
+
+        return $mine()->where(fn ($query) => $query->where('expires_at', '>', $now)
+            ->orWhereIn('state', [OperationState::Executing->value, OperationState::OutcomeUnknown->value]))
+            ->count() >= $this->maxHeldPerActor;
     }
 
     public function find(string $id): ?Operation

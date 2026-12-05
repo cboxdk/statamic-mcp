@@ -55,8 +55,9 @@ final class IdempotentWrite
         $prepared = new Operation($intent->operationId, $intent->bindingDigest, OperationState::Prepared, 1,
             now()->getTimestamp() + $this->retrySeconds,
             encryptedIntent: $this->encrypter->encrypt($intent->toJson(), false),
-            // Counts against this actor's share of the store, like an approval.
-            approver: Operation::actorTag($intent->actorId, $this->encrypter->getKey()));
+            // Counts against this actor's share of the store, like an approval. The
+            // local stdio operator is the site's own person and is not rationed.
+            approver: $intent->transport === 'stdio' ? null : Operation::actorTag($intent->actorId, $this->encrypter->getKey()));
         if (! $this->store->create($prepared)) {
             $existing = $this->store->find($intent->operationId);
 

@@ -823,7 +823,7 @@ abstract class BaseRouter extends BaseStatamicTool
     /** @return array<string, mixed> */
     private function operationLimitResponse(): array
     {
-        return $this->createErrorResponse('You have too many approvals or keyed writes still open. Nothing was saved. Wait for some to be decided or to expire, then try again.',
+        return $this->createErrorResponse('You hold your share of approvals and keyed writes. Nothing was saved. Wait for pending approvals to be decided, or for finished keyed writes to leave their retry window, then try again.',
             code: ErrorCode::OperationLimit)->toArray();
     }
 

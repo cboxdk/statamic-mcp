@@ -52,6 +52,15 @@ final readonly class Operation
     }
 
     /** Still holding its slot: not expired, or retained for reconciliation. */
+    /** Waiting for a decision or running: what an actor's open share counts. */
+    public function isOpen(int $now): bool
+    {
+        return $this->expiresAt > $now && in_array($this->state, self::OPEN_STATES, true);
+    }
+
+    /** @var list<OperationState> */
+    public const OPEN_STATES = [OperationState::Prepared, OperationState::AwaitingApproval, OperationState::Ready, OperationState::Executing];
+
     public function isLive(int $now): bool
     {
         return $this->expiresAt > $now || in_array($this->state, [OperationState::Executing, OperationState::OutcomeUnknown], true);

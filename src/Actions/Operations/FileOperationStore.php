@@ -12,12 +12,15 @@ final class FileOperationStore implements OperationStore
     /** Live records one actor may hold: an eighth of the store, at least one. */
     private readonly int $maxPerActor;
 
+    private readonly int $maxHeldPerActor;
+
     public function __construct(private readonly string $directory, private readonly int $maxRecords = 256)
     {
         if ($maxRecords < 1) {
             throw new \InvalidArgumentException('Operation capacity must be positive.');
         }
         $this->maxPerActor = max(1, intdiv($maxRecords, 8));
+        $this->maxHeldPerActor = max(1, intdiv($maxRecords, 2));
     }
 
     public function create(Operation $operation): bool
@@ -32,9 +35,11 @@ final class FileOperationStore implements OperationStore
             }
             $count = $this->countRecords();
             // Below the per-actor cap in total, nobody can be over it: skip the scan.
-            if ($operation->approver !== null && $count >= $this->maxPerActor
-                && $this->liveRecordsOf($operation->approver) >= $this->maxPerActor) {
-                throw new OperationLimitReached('This caller has too many pending operations. Let some expire or finish before starting more.');
+            if ($operation->approver !== null && $count >= $this->maxPerActor) {
+                [$open, $held] = $this->recordsOf($operation->approver);
+                if ($open >= $this->maxPerActor || $held >= $this->maxHeldPerActor) {
+                    throw new OperationLimitReached('This caller holds its share of operations. Let some be decided, finish or expire before starting more.');
+                }
             }
             if ($count >= $this->maxRecords) {
                 // Expired records still hold slots until pruned; free them first.
@@ -161,18 +166,24 @@ final class FileOperationStore implements OperationStore
         });
     }
 
-    /** Callers hold the store lock. */
-    private function liveRecordsOf(string $actorTag): int
+    /**
+     * Callers hold the store lock.
+     *
+     * @return array{0: int, 1: int} open records and all live records of the actor
+     */
+    private function recordsOf(string $actorTag): array
     {
-        $live = 0;
+        $open = $held = 0;
+        $now = now()->getTimestamp();
         foreach ($this->recordPaths() as $path) {
             $record = $this->read($path);
-            if ($record !== null && $record->approver === $actorTag && $record->isLive(now()->getTimestamp())) {
-                $live++;
+            if ($record !== null && $record->approver === $actorTag && $record->isLive($now)) {
+                $held++;
+                $open += $record->isOpen($now) ? 1 : 0;
             }
         }
 
-        return $live;
+        return [$open, $held];
     }
 
     /** @return \Generator<int, string> */

@@ -90,7 +90,7 @@ On failure, MCP sets `isError: true`. Both `structuredContent` and the JSON text
 | `OUTCOME_UNKNOWN` | A write may have landed. Read and reconcile the record; do not blindly retry with a new idempotency key. |
 | `IDEMPOTENCY_KEY_REUSED` | The key was already used with different input. Reconcile that operation before starting another. |
 | `IDEMPOTENCY_KEY_SPENT`, `IDEMPOTENCY_KEY_EXPIRED` | The key cannot execute again. Inspect the previous outcome before starting another operation. |
-| `OPERATION_LIMIT` | This caller holds its share of open approvals and keyed writes. Nothing was saved; wait for some to be decided or expire. Other callers are unaffected. |
+| `OPERATION_LIMIT` | This caller holds its share of approvals and keyed writes. Nothing was saved; wait for pending approvals to be decided, or for finished keyed writes to leave their retry window. Other callers are unaffected. |
 | `TOO_LARGE` | Narrow the read with pagination, filters or a blueprint field path. A completed write instead returns a reduced successful result. |
 | `INTERNAL` | The server could not complete the call. Give `meta.correlation_id`, when present, to the operator. Inspect `meta.write_effects` before retrying a write. |
 

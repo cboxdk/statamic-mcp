@@ -66,22 +66,41 @@ it('refuses only the actor holding its share while others can still request appr
         ->and($approvals->pendingCountFor('user:b'))->toBe(1);
 })->with(['file', 'database']);
 
-it('counts keyed writes against the same share and frees it when records expire', function (string $driver) {
+it('lets finished keyed writes hold a slot only up to half the store, and leaves stdio unrationed', function (string $driver) {
+    // 16 slots: two open records per actor, eight held (finished within the retry window).
     $store = oalStore($driver, $this->oalDir, 16);
     $writes = new IdempotentWrite($store, app(Encrypter::class), 60);
-    $run = fn (string $actor, string $key): array => $writes->run(
-        IdempotentWrite::intent($key, $actor, 'token:1', 'entries', 'update', ActionEffect::Edit, 'default', 'editor', 'http', ['k' => $key]),
+    $run = fn (string $actor, string $key, string $transport = 'http'): array => $writes->run(
+        IdempotentWrite::intent($key, $actor, 'token:1', 'entries', 'update', ActionEffect::Edit, 'default', 'editor', $transport, ['k' => $key]),
         fn (): array => ['success' => true], fn (): ?string => 'committed');
 
-    expect($run('user:a', 'key-0001')['status'])->toBe('executed')
-        ->and($run('user:a', 'key-0002')['status'])->toBe('executed');
+    // Finished writes are not open: more than the open share may run.
+    foreach (range(1, 8) as $i) {
+        expect($run('user:a', "key-a{$i}")['status'])->toBe('executed');
+    }
     // A retry of an existing key still finds its record.
-    expect($run('user:a', 'key-0001')['status'])->toBe('replayed');
-    expect(fn () => $run('user:a', 'key-0003'))->toThrow(OperationLimitReached::class);
-    expect($run('user:b', 'key-0001')['status'])->toBe('executed');
+    expect($run('user:a', 'key-a1')['status'])->toBe('replayed');
+    // Past half the store the actor waits for the retry window.
+    expect(fn () => $run('user:a', 'key-a9'))->toThrow(OperationLimitReached::class);
+    expect($run('user:b', 'key-b1')['status'])->toBe('executed');
+    // The local operator carries no actor tag and is not rationed.
+    expect($run('stdio', 'key-s1', 'stdio')['status'])->toBe('executed');
 
     $this->travel(61)->seconds();
-    expect($run('user:a', 'key-0003')['status'])->toBe('executed');
+    expect($run('user:a', 'key-a9')['status'])->toBe('executed');
+})->with(['file', 'database']);
+
+it('counts approvals still waiting against the open share', function (string $driver) {
+    $store = oalStore($driver, $this->oalDir, 16);
+    $approvals = oalApprovals($store);
+    $writes = new IdempotentWrite($store, app(Encrypter::class), 60);
+    $approvals->request(oalIntent('user:a', bin2hex(random_bytes(32))), ['description' => 'Delete']);
+    $approvals->request(oalIntent('user:a', bin2hex(random_bytes(32))), ['description' => 'Delete']);
+
+    // Open share full: a keyed write is refused too, until an approval is decided or expires.
+    expect(fn () => $writes->run(
+        IdempotentWrite::intent('key-x', 'user:a', 'token:1', 'entries', 'update', ActionEffect::Edit, 'default', 'editor', 'http', ['k' => 1]),
+        fn (): array => ['success' => true], fn (): ?string => 'committed'))->toThrow(OperationLimitReached::class);
 })->with(['file', 'database']);
 
 it('prunes expired records before refusing a full store', function (string $driver) {
