@@ -99,3 +99,45 @@ it('refuses to create a term in a site the taxonomy is not in', function () {
     expect($result['success'])->toBeFalse()
         ->and(Term::query()->where('taxonomy', 'site_tags')->where('slug', 'new-de')->count())->toBe(0);
 });
+
+it('renames a term from data.slug instead of storing slug as data', function () {
+    $result = (new TermsRouter)->execute(['action' => 'update', 'taxonomy' => 'site_tags', 'site' => 'en', 'slug' => 'one', 'data' => ['slug' => 'renamed']]);
+
+    expect($result['success'])->toBeTrue(json_encode($result))
+        ->and($result['data']['term']['slug'])->toBe('renamed')
+        ->and(Term::find('site_tags::one'))->toBeNull();
+    $stored = Term::find('site_tags::renamed')->term();
+    expect($stored->dataForLocale('en')->has('slug'))->toBeFalse()
+        ->and($stored->dataForLocale('en')->get('title'))->toBe('English')
+        ->and($stored->dataForLocale('de')->get('title'))->toBe('Deutsch');
+});
+
+it('validates data.slug like the Control Panel', function (string $slug) {
+    $other = Term::make()->taxonomy('site_tags')->slug('two');
+    $other->in('en')->data(['title' => 'Two']);
+    $other->save();
+
+    $result = (new TermsRouter)->execute(['action' => 'update', 'taxonomy' => 'site_tags', 'site' => 'en', 'slug' => 'one', 'data' => ['slug' => $slug]]);
+
+    expect($result['success'])->toBeFalse()
+        ->and(Term::find('site_tags::one'))->not->toBeNull()
+        ->and(Term::find('site_tags::one')->in('en')->get('slug'))->toBeNull();
+})->with(['taken' => 'two', 'not a slug' => 'Not a slug!', 'empty' => '']);
+
+it('sets a localized slug only when the slug field is localizable', function () {
+    config(['statamic.mcp.security.force_web_mode' => false]);
+    $update = fn () => (new TermsRouter)->execute(['action' => 'update', 'taxonomy' => 'site_tags', 'site' => 'de', 'slug' => 'one', 'data' => ['slug' => 'eins']]);
+
+    expect($update()['success'])->toBeFalse()
+        ->and(Term::find('site_tags::one')->in('de')->slug())->toBe('one');
+
+    Blueprint::make('site_tags')->setNamespace('taxonomies.site_tags')->setContents(['fields' => [
+        ['handle' => 'title', 'field' => ['type' => 'text']],
+        ['handle' => 'slug', 'field' => ['type' => 'slug', 'localizable' => true]],
+    ]])->save();
+
+    $result = $update();
+    expect($result['success'])->toBeTrue(json_encode($result))
+        ->and(Term::find('site_tags::one')->in('de')->slug())->toBe('eins')
+        ->and(Term::find('site_tags::one')->in('en')->slug())->toBe('one');
+});

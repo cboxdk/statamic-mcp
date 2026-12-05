@@ -191,6 +191,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Control Panel: the Activity tool filter lists every tool and registered action by the name calls are recorded under, and a third-party tool that fails to build no longer takes the admin page down; and the status filter and badges cover every recorded status. The filters no longer show blank "All …" rows. The approvals badge shows the exact count. The Approvals page recognises an existing push subscription, hides the notification offer without web push and confirms a reject. Delete is offered on other users' tokens only with `revoke all mcp tokens`. The System tab's tool count matches what clients are offered. The scope picker and consent page no longer rely on `Object.groupBy`.
 - The Approvals page and dashboard badge no longer poll Cbox ID or decrypt other users' approvals; an answer given on the phone is recorded when the agent retries the call.
 - Term `create` wrote into the default site whatever `site` named, after checking the user's access to the named site. It now writes the named site's localization and seeds the default site with the same values, as the Control Panel does, and refuses a site the taxonomy is not in.
+- Term `update` stored `data.slug` as a data key and never renamed the term. The slug is now validated like the Control Panel (required, slug format, unique in the taxonomy and site) and set on the term; a localization takes its own slug only when the blueprint's slug field is localizable.
 
 ## [3.7.0] - 2026-11-26
 

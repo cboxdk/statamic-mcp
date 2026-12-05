@@ -25,6 +25,7 @@ use Statamic\Facades\Taxonomy;
 use Statamic\Facades\Term;
 use Statamic\Facades\User;
 use Statamic\Fields\Field;
+use Statamic\Rules\Slug;
 use Statamic\Rules\UniqueTermValue;
 use Statamic\Support\Str;
 use Statamic\Taxonomies\LocalizedTerm;
@@ -575,6 +576,27 @@ class TermsRouter extends BaseRouter
         }
         /** @var array<string, mixed> $validatedData */
         $validatedData = is_array($data) ? $data : [];
+        // The slug is the term's own property, not a data key. Like
+        // TermsController::update it is validated on its own and set with
+        // slug(); a localization only gets one when its slug field is
+        // localizable, otherwise it follows the default site.
+        $newSlug = null;
+        if (array_key_exists('slug', $validatedData)) {
+            $newSlug = $validatedData['slug'];
+            unset($validatedData['slug']);
+
+            if ($term->hasOrigin() && ! $blueprint->field('slug')?->isLocalizable()) {
+                return $this->createErrorResponse("The slug is not localizable; change it in the default site ({$term->inDefaultLocale()->locale()}).", code: ErrorCode::Validation, field: 'data.slug')->toArray();
+            }
+
+            $slugValidator = Validator::make(['slug' => $newSlug], [
+                'slug' => ['bail', 'required', 'string', new Slug,
+                    new UniqueTermValue(taxonomy: is_string($taxonomy) ? $taxonomy : '', except: $term->id(), site: $site)],
+            ]);
+            if ($slugValidator->fails()) {
+                return $this->formatValidationError(new ValidationException($slugValidator));
+            }
+        }
         if (! empty($validatedData)) {
             // Strip entry-level metadata and coerce values to expected types
             $incomingSeoData = $validatedData;
@@ -585,7 +607,7 @@ class TermsRouter extends BaseRouter
             // minus stored nulls (see mergeStoredDataForValidation).
             // Include slug since blueprint validates it as required
             $mergedData = $this->mergeStoredDataForValidation($term->data()->all(), $validatedData);
-            $mergedData['slug'] = $term->slug();
+            $mergedData['slug'] = is_string($newSlug) ? $newSlug : $term->slug();
 
             // Backward compat: terms saved by MCP prior to v2.1 may have
             // raw strings in structured fields. Safe to remove once all
@@ -636,7 +658,12 @@ class TermsRouter extends BaseRouter
             $processedData = SeoProFieldData::preserveOmitted($blueprint, $processedData, $incomingSeoData, $term->data()->all());
             $validatedData = $processedData;
         }
-        $this->persistStatamic(fn () => $term->merge($validatedData)->save());
+        $term->merge($validatedData);
+        if (is_string($newSlug)) {
+            $term->term()->syncOriginal();
+            $term->slug($newSlug);
+        }
+        $this->persistStatamic(fn () => $term->save());
         // Clear relevant caches
         $this->clearCachesAfterWrite(['stache', 'static']);
 
