@@ -219,10 +219,34 @@ it('names the site of the entry it writes, not the default site', function () {
 
     // No site: the call deletes the en localization the id names.
     $asked = (new EntriesRouter)->execute(['action' => 'delete', 'collection' => 'ap_label', 'id' => 'al-en']);
-    $intent = app(Approvals::class)->pendingRequest($asked['data']['approval_id'], 'user:ap-owner');
 
-    expect($intent?->site)->toBe('en')
-        ->and(app(Approvals::class)->pendingFor('user:ap-owner')[0]['preview']['site'] ?? null)->toBe('en');
+    expect(app(Approvals::class)->pendingFor('user:ap-owner')[0]['preview']['site'] ?? null)->toBe('en');
+});
+
+it('replays an approved delete of a localization on retry instead of calling it a different call', function () {
+    $this->apOwner->makeSuper()->save();
+    config(['statamic.system.multisite' => true]);
+    Site::setSites([
+        'nl' => ['name' => 'Nederlands', 'locale' => 'nl_NL', 'url' => '/'],
+        'en' => ['name' => 'English', 'locale' => 'en_US', 'url' => '/en/'],
+    ]);
+    Collection::make('ap_retry')->sites(['nl', 'en'])->save();
+    $origin = Entry::make()->id('ar-nl')->collection('ap_retry')->locale('nl')->slug('thuis')->data(['title' => 'Thuis']);
+    $origin->save();
+    $origin->makeLocalization('en')->id('ar-en')->slug('home')->data(['title' => 'Home'])->save();
+
+    // The binding comes from the arguments, not from the record the delete removes.
+    $call = ['action' => 'delete', 'collection' => 'ap_retry', 'id' => 'ar-en'];
+    $id = (new EntriesRouter)->execute($call)['data']['approval_id'];
+    apDecide($id, 'approve')->assertOk();
+
+    $ran = (new EntriesRouter)->execute($call + ['approval_id' => $id]);
+    expect($ran['success'])->toBeTrue(json_encode($ran))
+        ->and(Entry::find('ar-en'))->toBeNull();
+
+    $retry = (new EntriesRouter)->execute($call + ['approval_id' => $id]);
+    expect($retry['data']['code'] ?? null)->not->toBe('APPROVAL_MISMATCH', json_encode($retry))
+        ->and($retry['data']['approval_replay'] ?? null)->toBeTrue(json_encode($retry));
 });
 
 it('never stands in for authorization: a permission lost after approval still refuses', function () {

@@ -815,8 +815,10 @@ abstract class BaseRouter extends BaseStatamicTool
     }
 
     /**
-     * The site an approval names: the one the call acts on. A router whose
-     * record decides the site (an entry addressed by id) overrides this.
+     * The site the approval preview names: the one the call acts on. A router
+     * whose record decides the site (an entry addressed by id) overrides this.
+     * Only the person's label: the binding is built from the arguments alone,
+     * so a retry after the record changed or went away still matches.
      *
      * @param  array<string, mixed>  $arguments
      */
@@ -846,7 +848,7 @@ abstract class BaseRouter extends BaseStatamicTool
 
         if ($id === null) {
             $intent = OperationIntent::forToolCall(bin2hex(random_bytes(32)), $actor, $grant, $this->getDomain(), $action,
-                $this->actionEffect($action), $this->approvalSite($arguments), $profile, 'http', $this->boundInput($arguments),
+                $this->actionEffect($action), $this->resolveSiteHandle($arguments), $profile, 'http', $this->boundInput($arguments),
                 app(IntegrationRegistry::class)->binding(static::class, $action), app(IntegrationRegistry::class)->version(static::class));
             $preview = [
                 'tool' => $this->name(), 'action' => $action, 'site' => $this->approvalSite($arguments),
@@ -867,7 +869,7 @@ abstract class BaseRouter extends BaseStatamicTool
             return $this->createErrorResponse('approval_id must be the string from the APPROVAL_REQUIRED answer.')->toArray();
         }
         $intent = OperationIntent::forToolCall(str_repeat('0', 64), $actor, $grant, $this->getDomain(), $action,
-            $this->actionEffect($action), $this->approvalSite($arguments), $profile, 'http', $this->boundInput($arguments),
+            $this->actionEffect($action), $this->resolveSiteHandle($arguments), $profile, 'http', $this->boundInput($arguments),
             app(IntegrationRegistry::class)->binding(static::class, $action), app(IntegrationRegistry::class)->version(static::class));
         $outcome = $approvals->execute($id, $intent, $this->currentResourceVersion($arguments),
             fn (): array => $this->observedAction($action, $id, $arguments), fn (): ?string => $this->writeEffectsSoFar());
