@@ -560,9 +560,9 @@ describe('GlobalsRouter Permission Definitions', function () {
         $router = new GlobalsRouter;
         $method = new ReflectionMethod($router, 'getRequiredPermissions');
 
-        // list requires 'configure globals' (admin-level permission)
+        // list filters each set by GlobalSetPolicy, like Statamic's index
         $perms = $method->invoke($router, 'list', []);
-        expect($perms)->toBe(['configure globals']);
+        expect($perms)->toBe([]);
 
         // get/update without handle falls back to 'configure globals'
         $perms = $method->invoke($router, 'get', []);

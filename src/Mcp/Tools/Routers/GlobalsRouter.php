@@ -216,7 +216,9 @@ class GlobalsRouter extends BaseRouter
         $handle = is_string($rawHandle) ? $rawHandle : '';
 
         return match ($action) {
-            'list' => ['configure globals'],
+            // GlobalSetPolicy::index admits anyone who may view a set;
+            // listGlobals() filters each set by the same policy.
+            'list' => [],
             'get', 'update' => $handle !== '' ? ["edit {$handle} globals"] : ['configure globals'],
             default => [],
         };

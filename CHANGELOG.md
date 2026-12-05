@@ -193,6 +193,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Term `create` wrote into the default site whatever `site` named, after checking the user's access to the named site. It now writes the named site's localization and seeds the default site with the same values, as the Control Panel does, and refuses a site the taxonomy is not in.
 - Term `update` stored `data.slug` as a data key and never renamed the term. The slug is now validated like the Control Panel (required, slug format, unique in the taxonomy and site) and set on the term; a localization takes its own slug only when the blueprint's slug field is localizable.
 - A term created without a slug is slugged from its title in the language of its site (`Über` becomes `ueber` in a German site), as Statamic does.
+- Global set `list` required `configure globals`, so an editor allowed on one set could get and update it but not list it. Like Statamic's `GlobalSetPolicy::index`, it now needs no fixed permission and lists only the sets the user may edit in the requested site.
 
 ## [3.7.0] - 2026-11-26
 

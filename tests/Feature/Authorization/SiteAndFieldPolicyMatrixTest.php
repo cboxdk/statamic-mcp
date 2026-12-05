@@ -113,6 +113,21 @@ it('keeps every content domain to the sites the actor may access over HTTP', fun
     'globals update' => ['globals', 'update'],
 ]);
 
+it('lists the global sets the actor may edit in a site, without configure globals', function () {
+    mxWeb(true);
+    $other = GlobalSet::make('mx_other')->title('Other')->sites(['en', 'de']);
+    $other->save();
+    $other->makeLocalization('en')->data(['title' => 'Other'])->save();
+
+    $allowed = (new GlobalsRouter)->execute(['action' => 'list', 'site' => 'en']);
+    $denied = (new GlobalsRouter)->execute(['action' => 'list', 'site' => 'de']);
+
+    expect($allowed['success'])->toBeTrue(json_encode($allowed))
+        ->and(array_column($allowed['data']['items'], 'handle'))->toBe(['mx_settings'])
+        ->and($denied['success'])->toBeTrue(json_encode($denied))
+        ->and($denied['data']['items'])->toBe([]);
+});
+
 it('leaves the refused site untouched', function () {
     mxWeb(true);
 

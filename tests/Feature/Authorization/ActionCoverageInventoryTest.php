@@ -49,7 +49,7 @@ class ActionCoverageInventoryTest extends TestCase
      * Unscoped listings with no handle to check: they filter per item instead
      * (see the listing handlers), so they carry no permission of their own.
      */
-    private const FILTERED_PER_ITEM = ['assets list container', 'structures list collection', 'forms list'];
+    private const FILTERED_PER_ITEM = ['assets list container', 'structures list collection', 'forms list', 'globals list'];
 
     public function test_every_built_in_action_is_classified_scoped_and_permissioned(): void
     {
