@@ -90,6 +90,11 @@ class GlobalsRouter extends BaseRouter
                 $handle . '@' . $site,
                 function () use ($handle, $site): string|array {
                     $variables = GlobalSet::find($handle)?->in($site);
+                    // A conflict reports the current version, so the site
+                    // check updateGlobal() makes has to come first.
+                    if ($this->isWebContext() && ($variables === null || ! Gate::forUser(auth()->user())->allows('edit', $variables))) {
+                        return $this->createErrorResponse('Permission denied: Cannot access this global set site.', code: ErrorCode::Forbidden)->toArray();
+                    }
 
                     return $variables === null
                         ? $this->createErrorResponse("Global set not available in site: {$site}", code: ErrorCode::NotFound, field: 'site')->toArray()
@@ -127,6 +132,9 @@ class GlobalsRouter extends BaseRouter
     protected function currentResourceVersion(array $arguments): ?string
     {
         $variables = GlobalSet::find($this->globalSetHandle($arguments))?->in($this->resolveSiteHandle($arguments));
+        if ($variables !== null && $this->isWebContext() && ! Gate::forUser(auth()->user())->allows('edit', $variables)) {
+            return null;
+        }
 
         return $variables === null ? null : $this->globalVersion($variables);
     }

@@ -146,6 +146,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - End OAuth refresh access when scopes or expiry change, revoke orphan grants on user deactivation, and detect replay across the refresh chain. Rotated tokens retain the original grant expiry. Multi-node deployments must use a shared, lock-capable `oauth.lock_store`.
 - Restrict user data to profile/blueprint fields and omit authentication secrets. Reject disallowed browser origins before executing a request; require HTTPS even when older published configuration omits the setting.
 - Limit outbound downloads while cURL receives bytes, preserving DNS pinning and SSRF checks.
+- A global set `update` with a stale `expected_version` in a site the user may not access answered `VERSION_CONFLICT` with that site's current version before the site check. The site is now checked first, and an unfinished retry no longer reports the version either.
 
 ### Fixed
 

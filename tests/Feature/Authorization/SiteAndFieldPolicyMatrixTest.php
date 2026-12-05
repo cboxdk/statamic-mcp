@@ -408,3 +408,16 @@ it('admits configure-only users to global sets and navigations, as the policies 
     $editorGet = (new StructuresRouter)->execute($navigation + ['action' => 'get']);
     expect($editorGet['success'])->toBeTrue(json_encode($editorGet));
 });
+
+it('refuses a stale expected_version in a refused site without revealing the current version', function (string $domain) {
+    mxWeb(true);
+    $arguments = ['action' => 'update', 'site' => 'de', 'expected_version' => 'stale', 'data' => ['title' => 'Forbidden']];
+
+    $result = $domain === 'globals'
+        ? (new GlobalsRouter)->execute(['handle' => 'mx_settings'] + $arguments)
+        : (new TermsRouter)->execute(['taxonomy' => 'mx_tags', 'slug' => 'one'] + $arguments);
+
+    expect($result['success'])->toBeFalse()
+        ->and(implode(' ', $result['errors']))->toContain('Permission denied')
+        ->and(json_encode($result))->not->toContain('current_version')->not->toContain('VERSION_CONFLICT');
+})->with(['globals', 'terms']);
