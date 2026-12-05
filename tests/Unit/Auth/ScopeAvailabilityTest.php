@@ -128,7 +128,8 @@ it('follows the terms, globals, assets and structures routers', function () {
     expect(scopeValues($this->availability->forUser(userHolding(['upload images assets']))))->toBe(['assets:write']);
 
     expect(scopeValues($this->availability->forUser(userHolding(['view main nav']))))->toBe(['structures:read']);
-    expect(scopeValues($this->availability->forUser(userHolding(['edit main nav']))))->toBe(['structures:admin']);
+    // NavPolicy::view accepts the edit permission, so it reads too.
+    expect(scopeValues($this->availability->forUser(userHolding(['edit main nav']))))->toBe(['structures:read', 'structures:admin']);
     expect(scopeValues($this->availability->forUser(userHolding(['configure collections']))))
         ->toBe(['structures:read', 'structures:admin', 'blueprints:read', 'entries:read', 'entries:write']);
 });
@@ -172,7 +173,7 @@ it('drops a scope whose domain the resource policy closes, super admins included
         ->not->toContain('structures:admin')
         ->toContain('structures:read', '*');
 
-    expect(scopeValues($this->availability->forUser(userHolding(['edit main nav']))))->toBe([]);
+    expect(scopeValues($this->availability->forUser(userHolding(['edit main nav']))))->toBe(['structures:read']);
 });
 
 it('drops both scopes of a tool that is switched off', function () {

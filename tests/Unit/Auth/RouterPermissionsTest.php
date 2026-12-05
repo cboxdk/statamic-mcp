@@ -570,10 +570,10 @@ describe('GlobalsRouter Permission Definitions', function () {
 
         // get/update with handle uses scoped 'edit {handle} globals'
         $perms = $method->invoke($router, 'get', ['handle' => 'settings']);
-        expect($perms)->toBe(['edit settings globals']);
+        expect($perms)->toBe([['edit settings globals', 'configure globals']]);
 
         $perms = $method->invoke($router, 'update', ['handle' => 'footer']);
-        expect($perms)->toBe(['edit footer globals']);
+        expect($perms)->toBe([['edit footer globals', 'configure globals']]);
     });
 
     it('returns empty permissions for unknown actions', function () {

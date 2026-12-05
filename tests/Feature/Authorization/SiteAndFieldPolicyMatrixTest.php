@@ -381,3 +381,30 @@ it('binds submission reads and writes to the site and hides denied fields on bot
     expect($other['success'])->toBe(! $web, json_encode($other))
         ->and($form->submission('1700000002.100')->status())->toBe($web ? 'finalized' : 'spam');
 })->with(['http' => true, 'stdio' => false]);
+
+it('admits configure-only users to global sets and navigations, as the policies before() do', function () {
+    mxWeb(true);
+    $nav = Nav::make('main')->title('Main');
+    $nav->save();
+    $nav->makeTree('en', [['id' => 'en-link', 'title' => 'English', 'url' => '/']])->save();
+    $role = Role::find('mx_editor');
+    $role->permissions(['access cp', 'access en site', 'configure globals', 'configure navs'])->save();
+
+    $get = mxCall('globals', 'get', 'en');
+    $update = mxCall('globals', 'update', 'en', ['title' => 'Configured']);
+    $navigation = ['resource_type' => 'navigation', 'handle' => 'main'];
+    $navGet = (new StructuresRouter)->execute($navigation + ['action' => 'get']);
+    $navUpdate = (new StructuresRouter)->execute($navigation + ['action' => 'update', 'data' => ['title' => 'Configured']]);
+
+    expect($get['success'])->toBeTrue(json_encode($get))
+        ->and($update['success'])->toBeTrue(json_encode($update))
+        ->and(GlobalSet::find('mx_settings')->in('en')->get('title'))->toBe('Configured')
+        ->and($navGet['success'])->toBeTrue(json_encode($navGet))
+        ->and($navUpdate['success'])->toBeTrue(json_encode($navUpdate))
+        ->and(Nav::find('main')->title())->toBe('Configured');
+
+    // NavPolicy::view also accepts the edit permission.
+    $role->permissions(['access cp', 'access en site', 'edit main nav'])->save();
+    $editorGet = (new StructuresRouter)->execute($navigation + ['action' => 'get']);
+    expect($editorGet['success'])->toBeTrue(json_encode($editorGet));
+});

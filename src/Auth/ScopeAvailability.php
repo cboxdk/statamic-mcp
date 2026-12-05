@@ -287,7 +287,7 @@ class ScopeAvailability
 
             TokenScope::StructuresRead => $this->holdsAny($user, ['configure collections', 'configure taxonomies', 'configure navs', 'configure sites', 'configure globals'])
                 || $this->holdsForAny($user, $this->collectionHandles(), fn (string $h): array => ["view {$h} entries"])
-                || $this->holdsForAny($user, $this->navHandles(), fn (string $h): array => ["view {$h} nav"]),
+                || $this->holdsForAny($user, $this->navHandles(), fn (string $h): array => ["view {$h} nav", "edit {$h} nav"]),
             // Sites are read-only over MCP, so configure sites gives no admin scope.
             TokenScope::StructuresAdmin => $this->holdsAny($user, ['configure collections', 'configure taxonomies', 'configure navs', 'configure globals'])
                 || $this->holdsForAny($user, $this->collectionHandles(), fn (string $h): array => ["reorder {$h} entries"])

@@ -175,8 +175,9 @@ class StructuresRouter extends BaseRouter
 
             return match ($action) {
                 'list' => ['configure navs'],
-                'get' => $handle !== '' ? ["view {$handle} nav"] : ['configure navs'],
-                'update' => $handle !== '' ? ["edit {$handle} nav"] : ['configure navs'],
+                // NavPolicy: before() admits configure navs, view also accepts edit.
+                'get' => $handle !== '' ? [["view {$handle} nav", "edit {$handle} nav", 'configure navs']] : ['configure navs'],
+                'update' => $handle !== '' ? [["edit {$handle} nav", 'configure navs']] : ['configure navs'],
                 'create', 'delete' => ['configure navs'],
                 default => ['super'],
             };

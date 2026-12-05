@@ -207,7 +207,7 @@ class GlobalsRouter extends BaseRouter
     /**
      * @param  array<string, mixed>  $arguments
      *
-     * @return array<string>
+     * @return array<int, string|array<int, string>>
      */
     protected function getRequiredPermissions(string $action, array $arguments): array
     {
@@ -219,7 +219,8 @@ class GlobalsRouter extends BaseRouter
             // GlobalSetPolicy::index admits anyone who may view a set;
             // listGlobals() filters each set by the same policy.
             'list' => [],
-            'get', 'update' => $handle !== '' ? ["edit {$handle} globals"] : ['configure globals'],
+            // GlobalSetPolicy::before() admits configure globals on every set.
+            'get', 'update' => $handle !== '' ? [["edit {$handle} globals", 'configure globals']] : ['configure globals'],
             default => [],
         };
     }
