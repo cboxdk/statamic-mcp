@@ -7,6 +7,7 @@ namespace Cboxdk\StatamicMcp\Tests\Feature\Routers;
 use Cboxdk\StatamicMcp\Mcp\Tools\Routers\EntriesRouter;
 use Cboxdk\StatamicMcp\Tests\TestCase;
 use Illuminate\Support\Facades\Storage;
+use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
 use Statamic\Facades\Stache;
@@ -186,6 +187,35 @@ class EntriesRevisionTest extends TestCase
         // The published entry should still have the original title
         $reloaded = Entry::find($entry->id());
         $this->assertSame('Published Original', $reloaded->get('title'));
+    }
+
+    public function test_a_second_update_builds_on_the_working_copy(): void
+    {
+        $this->enableRevisions();
+        Blueprint::make('post')->setNamespace("collections.{$this->collectionHandle}")->setContents(['fields' => [
+            ['handle' => 'title', 'field' => ['type' => 'text', 'validate' => ['required']]],
+            ['handle' => 'intro', 'field' => ['type' => 'text']],
+        ]])->save();
+
+        $entry = Entry::make()
+            ->collection($this->collectionHandle)
+            ->slug("wc-twice-{$this->testId}")
+            ->data(['title' => 'Published Original', 'intro' => 'Published intro'])
+            ->published(true);
+        $entry->save();
+
+        $call = ['action' => 'update', 'collection' => $this->collectionHandle, 'id' => $entry->id()];
+        $first = $this->router->execute($call + ['data' => ['title' => 'Draft title']]);
+        $second = $this->router->execute($call + ['data' => ['intro' => 'Draft intro']]);
+        $this->assertTrue($first['success'], json_encode($first));
+        $this->assertTrue($second['success'], json_encode($second));
+
+        // Like EntriesController::update, the second edit starts from the
+        // working copy, so the first one is not lost.
+        $draft = Entry::find($entry->id())->fromWorkingCopy();
+        $this->assertSame('Draft title', $draft->get('title'));
+        $this->assertSame('Draft intro', $draft->get('intro'));
+        $this->assertSame('Published Original', Entry::find($entry->id())->get('title'));
     }
 
     public function test_update_saves_directly_for_unpublished_entry_even_with_revisions_enabled(): void

@@ -1185,6 +1185,15 @@ class EntriesRouter extends BaseRouter
             $entry->published((bool) $data['published']);
             unset($data['published']);
         }
+        // A published entry's edits go to its working copy, so build on it,
+        // as EntriesController::update does; otherwise the next edit drops
+        // the previous one. Validation and merge_sets see the draft too. The
+        // live state decides where the save goes: a working copy restored
+        // from a draft revision must not turn this into a direct unpublish.
+        if ($this->entryRevisionsEnabled($entry) && $entry->published()) {
+            /** @var \Statamic\Entries\Entry $entry */
+            $entry = $entry->fromWorkingCopy()->published(true);
+        }
         // Handle slug separately *before* blueprint validation. Slug is
         // an entry property, not a data key, so a requested change is
         // applied to the entry object and removed from $data. This
