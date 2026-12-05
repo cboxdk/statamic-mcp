@@ -5,9 +5,32 @@ declare(strict_types=1);
 namespace Cboxdk\StatamicMcp\Tests\Feature\OAuth;
 
 use Cboxdk\StatamicMcp\Tests\TestCase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 class RegistrationEndpointTest extends TestCase
 {
+    public function test_registration_refuses_malformed_authorities_and_credentials(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        foreach (['https://<img src=x onerror=alert(1)>/callback', 'https://app.example\\@evil.example/callback', 'https://user:password@example.com/callback', "https://exam\nple.com/callback"] as $uri) {
+            $this->postJson('/mcp/oauth/register', ['client_name' => 'Unsafe', 'redirect_uris' => [$uri]])
+                ->assertStatus(400)->assertJsonPath('error', 'invalid_request');
+        }
+    }
+
+    public function test_application_type_is_metadata_not_a_redirect_safety_bypass(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        foreach (['web', 'native'] as $type) {
+            $this->postJson('/mcp/oauth/register', ['client_name' => 'Typed client', 'application_type' => $type, 'redirect_uris' => ['http://localhost:8000/callback']])
+                ->assertCreated()->assertJsonPath('application_type', $type);
+            $this->postJson('/mcp/oauth/register', ['client_name' => 'Unsafe', 'application_type' => $type, 'redirect_uris' => ['http://example.com/callback']])
+                ->assertStatus(400);
+        }
+        $this->postJson('/mcp/oauth/register', ['client_name' => 'Invalid', 'application_type' => 'other', 'redirect_uris' => ['https://example.com/callback']])
+            ->assertStatus(400)->assertJsonPath('error', 'invalid_client_metadata');
+    }
+
     public function test_successful_client_registration(): void
     {
         $response = $this->postJson('/mcp/oauth/register', [
@@ -102,6 +125,28 @@ class RegistrationEndpointTest extends TestCase
 
         $response->assertCreated();
         $this->assertSame('Local Client', $response->json('client_name'));
+    }
+
+    public function test_token_and_revoke_calls_do_not_use_up_the_registration_budget(): void
+    {
+        // A plain throttle:N,M keys on domain and IP only, so register, token
+        // and revoke shared one bucket and register's 3 per hour went on the
+        // token exchange and refresh that follow every registration.
+        for ($i = 0; $i < 4; $i++) {
+            $this->post('/mcp/oauth/token', ['grant_type' => 'refresh_token'])->assertStatus(400);
+            $this->post('/mcp/oauth/revoke', ['token' => 'unknown'])->assertSuccessful();
+        }
+
+        for ($i = 1; $i <= 3; $i++) {
+            $this->postJson('/mcp/oauth/register', [
+                'client_name' => "Client {$i}",
+                'redirect_uris' => ["https://example.com/cb{$i}"],
+            ])->assertCreated();
+        }
+        $this->postJson('/mcp/oauth/register', [
+            'client_name' => 'Client 4',
+            'redirect_uris' => ['https://example.com/cb4'],
+        ])->assertTooManyRequests();
     }
 
     public function test_registration_enforces_per_ip_limit(): void

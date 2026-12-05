@@ -52,7 +52,7 @@ class BlueprintIndexResource extends Resource
     public function handle(Request $request): Response|ResponseFactory
     {
         if ($reason = $this->denyReason()) {
-            return $this->refusal("Permission denied: {$reason}", 'PERMISSION_DENIED');
+            $this->refuse("Permission denied: {$reason}", 'PERMISSION_DENIED');
         }
 
         $blueprints = [];

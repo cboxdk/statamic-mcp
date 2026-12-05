@@ -159,6 +159,85 @@ class EntryPolicyBoundaryTest extends TestCase
         $this->assertSame('Edited by owner', Entry::find($entryId)->get('title'));
     }
 
+    public function test_without_the_other_authors_permission_the_author_is_the_caller(): void
+    {
+        $other = User::make()->id('other-' . bin2hex(random_bytes(4)))->email(bin2hex(random_bytes(4)) . '@example.test');
+        $other->save();
+        $caller = $this->actAs(["create {$this->collectionHandle} entries", "edit {$this->collectionHandle} entries"]);
+
+        // Create: the author is the caller, whatever data.author says (EntriesController::store).
+        $created = $this->router->execute([
+            'action' => 'create',
+            'collection' => $this->collectionHandle,
+            'data' => ['title' => 'Mine', 'author' => $other->id()],
+        ]);
+        $this->assertTrue($created['success'], json_encode($created));
+        $entryId = $created['data']['entry']['id'];
+        $this->assertSame($caller->id(), Entry::find($entryId)->get('author'));
+
+        // Update: the stored author stays (EntriesController::update).
+        $updated = $this->router->execute([
+            'action' => 'update',
+            'collection' => $this->collectionHandle,
+            'id' => $entryId,
+            'data' => ['title' => 'Still mine', 'author' => $other->id()],
+        ]);
+        $this->assertTrue($updated['success'], json_encode($updated));
+        $this->assertSame('Still mine', Entry::find($entryId)->get('title'));
+        $this->assertSame($caller->id(), Entry::find($entryId)->get('author'));
+
+        // The local stdio operator is trusted and sets the author freely.
+        config(['statamic.mcp.security.force_web_mode' => false]);
+        $local = $this->router->execute([
+            'action' => 'update',
+            'collection' => $this->collectionHandle,
+            'id' => $entryId,
+            'data' => ['author' => $other->id()],
+        ]);
+        $this->assertTrue($local['success'], json_encode($local));
+        $this->assertSame($other->id(), Entry::find($entryId)->get('author'));
+    }
+
+    public function test_localize_keeps_the_origins_author_without_the_other_authors_permission(): void
+    {
+        config(['statamic.system.multisite' => true]);
+        Site::setSites([
+            'en' => ['name' => 'English', 'locale' => 'en_US', 'url' => '/'],
+            'de' => ['name' => 'Deutsch', 'locale' => 'de_DE', 'url' => '/de/'],
+        ]);
+        $handle = 'loc-' . bin2hex(random_bytes(4));
+        Collection::make($handle)->title('Pages')->sites(['en', 'de'])->save();
+        Blueprint::make('page')->setNamespace("collections.{$handle}")->setContents([
+            'fields' => [
+                ['handle' => 'title', 'field' => ['type' => 'text']],
+                ['handle' => 'author', 'field' => ['type' => 'users', 'max_items' => 1]],
+            ],
+        ])->save();
+
+        $other = User::make()->id('other-' . bin2hex(random_bytes(4)))->email(bin2hex(random_bytes(4)) . '@example.test');
+        $other->save();
+        $caller = $this->actAs(['access en site', 'access de site', "create {$handle} entries", "edit {$handle} entries"]);
+
+        $originId = 'origin-' . bin2hex(random_bytes(4));
+        Entry::make()->id($originId)->collection($handle)->locale('en')->slug($originId)
+            ->data(['title' => 'Page', 'author' => $caller->id()])->save();
+
+        $result = $this->router->execute([
+            'action' => 'localize',
+            'collection' => $handle,
+            'id' => $originId,
+            'site' => 'de',
+            'data' => ['title' => 'Seite', 'author' => $other->id()],
+        ]);
+
+        $this->assertTrue($result['success'], json_encode($result));
+        $localization = Entry::find($originId)->in('de');
+        $this->assertNotNull($localization);
+        $this->assertSame('Seite', $localization->get('title'));
+        $this->assertNull($localization->get('author'));
+        $this->assertSame($caller->id(), $localization->value('author'));
+    }
+
     public function test_super_admin_may_update_any_entry(): void
     {
         $owner = User::make()->id('owner-' . bin2hex(random_bytes(4)))->email(bin2hex(random_bytes(4)) . '@example.test');

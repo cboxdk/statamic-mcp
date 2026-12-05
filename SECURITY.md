@@ -27,10 +27,14 @@ security surface is:
 - **Scoped authorization** — every tool call and resource read is checked against
   the token's scopes, a site-wide resource policy, and the underlying Statamic
   user's permissions.
-- **Confirmation gate** — destructive operations require a second call carrying an
-  HMAC-bound confirmation token. Enabled in production by default.
+- **Approval gate** — gated actions over HTTP (deletes, blueprint writes, account
+  changes and other defaults) wait until the person the call acts as approves that
+  exact call, once, in the Control Panel with Statamic's elevated session. Enabled in
+  production by default.
 - **OAuth 2.1 with PKCE** — for browser-based MCP clients, including dynamic client
   registration and token revocation.
+- **No password auth** — Basic Auth has been removed. Use scoped Bearer tokens or OAuth.
+- **OAuth grant lifecycle** — the shipped drivers preserve consumed refresh-token hashes until grant expiry, revoke the grant on replay, and stop refresh after scope/expiry changes. Multi-node deployments require a shared lock-capable `oauth.lock_store`.
 - **Transport** — plain HTTP is refused in production when `require_https` is on.
 
 ## What it is not responsible for
@@ -52,11 +56,3 @@ These are stated plainly because assuming otherwise would be a security mistake.
   storage path can edit or remove entries undetectably. Treat it as an operational
   record, not as evidence. Ship it to external, write-once storage if you need
   integrity guarantees.
-- **Confirmation tokens are not single-use.** They are stateless HMACs bound to the
-  tool and its canonicalized arguments, with a nonce and timestamp, but no replay
-  store — within its validity window the same token confirms the same call again.
-- **`require_https` depends on the shipped config being present.** The config file
-  defaults it to `true`, but the middleware falls back to `false` when the key is
-  missing entirely — so a site running an older published `config/statamic/mcp.php`
-  silently accepts plain HTTP. Set `STATAMIC_MCP_WEB_REQUIRE_HTTPS=true` explicitly
-  rather than relying on the default.

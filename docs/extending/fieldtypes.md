@@ -9,7 +9,7 @@ weight: 10
 The package knows the wire format of Statamic's built-in fieldtypes. It cannot
 know the ones an addon adds, and an unknown fieldtype gets two things wrong:
 
-- **No format guidance.** `statamic-blueprints get` reports no `_format_spec`
+- **No format guidance.** `statamic-blueprints-read` `get` reports no `_format_spec`
   for the field, so a client has to guess at the shape from the handle alone.
 - **No input coercion.** The guessed value reaches the fieldtype's own
   `process()`, which was written for Control Panel input and may not survive
@@ -20,7 +20,12 @@ know the ones an addon adds, and an unknown fieldtype gets two things wrong:
 with `Cannot access offset of type string on string` — an error that names
 neither the field nor the expected shape.
 
-`FieldtypeExtensions` lets you supply both halves.
+`FieldtypeExtensions` lets you supply both halves. Packages using the
+[integration API](tools.md#register-an-integration) register both callbacks with
+`StatamicMcp::integration('vendor/package')->fieldtype($handle, $spec, $sanitizer)`.
+That path records package ownership and rejects duplicate or late registration.
+The static API below remains available for site-local overrides; callbacks are
+isolated per application container, not shared across applications in one process.
 
 ## Registering
 
@@ -128,8 +133,8 @@ handles to null to restore inheritance. Empty strings, zero values and empty
 lists remain explicit overrides. Creating an entry or term without an SEO
 payload leaves SEO unset so section defaults apply.
 
-`statamic-blueprints get` includes runtime SEO fields and their format guidance.
-`statamic-entries get` and `statamic-terms get` return stored values that can be
+`statamic-blueprints-read` `get` includes runtime SEO fields and their format guidance.
+`statamic-entries-read` `get` and `statamic-terms-read` `get` return stored values that can be
 sent back in an update.
 
 The real-addon integration tests run in the SEO Pro CI job. To run them in an

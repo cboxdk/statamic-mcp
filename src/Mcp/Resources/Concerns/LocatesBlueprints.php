@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Cboxdk\StatamicMcp\Mcp\Resources\Concerns;
 
-use Statamic\Facades\Blueprint;
+use Cboxdk\StatamicMcp\Mcp\Support\NamespaceBlueprints;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Taxonomy;
 use Statamic\Fields\Blueprint as BlueprintInstance;
@@ -19,7 +19,7 @@ use Statamic\Fields\Blueprint as BlueprintInstance;
 trait LocatesBlueprints
 {
     /** Namespaces that hold blueprints directly. */
-    private const BASE_NAMESPACES = ['collections', 'taxonomies', 'globals', 'forms', 'assets', 'users'];
+    private const BASE_NAMESPACES = ['collections', 'taxonomies', 'globals', 'assets', 'users'];
 
     /**
      * @return list<BlueprintInstance>
@@ -42,6 +42,9 @@ trait LocatesBlueprints
      */
     protected function findBlueprint(string $namespace, string $handle): ?BlueprintInstance
     {
+        if ($namespace === 'forms' || str_starts_with($namespace, 'forms.')) {
+            return null;
+        }
         foreach ($this->blueprintsIn($namespace) as $blueprint) {
             if ($blueprint->handle() === $handle) {
                 return $blueprint;
@@ -74,25 +77,13 @@ trait LocatesBlueprints
     }
 
     /**
+     * Includes Statamic's default blueprint for a collection or taxonomy with
+     * none saved, the blueprint its entries actually use.
+     *
      * @return list<BlueprintInstance>
      */
     private function blueprintsIn(string $namespace): array
     {
-        try {
-            $found = Blueprint::in($namespace)->all();
-        } catch (\Throwable) {
-            // A namespace whose backing collection/taxonomy was removed mid-read.
-            return [];
-        }
-
-        $blueprints = [];
-
-        foreach ($found as $blueprint) {
-            if ($blueprint instanceof BlueprintInstance) {
-                $blueprints[] = $blueprint;
-            }
-        }
-
-        return $blueprints;
+        return NamespaceBlueprints::in($namespace);
     }
 }

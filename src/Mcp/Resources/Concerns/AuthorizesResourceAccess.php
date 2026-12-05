@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Cboxdk\StatamicMcp\Mcp\Resources\Concerns;
 
-use Cboxdk\StatamicMcp\Auth\ResourcePolicy;
 use Cboxdk\StatamicMcp\Auth\TokenScope;
-use Cboxdk\StatamicMcp\Auth\TokenService;
-use Cboxdk\StatamicMcp\Storage\Tokens\McpTokenData;
+use Cboxdk\StatamicMcp\Authorization\InstallationProfile;
+use Cboxdk\StatamicMcp\Authorization\McpAuthorizer;
+use Cboxdk\StatamicMcp\Authorization\McpCall;
+use Cboxdk\StatamicMcp\Mcp\Exceptions\ResourceReadRefused;
+use Cboxdk\StatamicMcp\Mcp\Tools\BaseRouter;
 use Cboxdk\StatamicMcp\Support\McpContext;
-use Illuminate\Support\Facades\Log;
 use Laravel\Mcp\Response;
-use Statamic\Contracts\Auth\User;
 
 /**
  * Authorization for MCP resources.
@@ -19,9 +19,9 @@ use Statamic\Contracts\Auth\User;
  * Resources are a second read surface alongside tools, and the route middleware
  * only authenticates — RequireMcpPermission defers scope checks to "the tool
  * level". Without this trait a resource would hand out data that the equivalent
- * tool call would refuse, so every resource read runs the same four gates a
- * router read does: tool enablement, token scope, resource policy, and the
- * underlying Statamic permission.
+ * tool call would refuse, so every resource read asks McpAuthorizer, the same
+ * decision a router read asks: token scope, Statamic permission and resource
+ * policy, after the installation profile and the resources switch.
  */
 trait AuthorizesResourceAccess
 {
@@ -29,6 +29,30 @@ trait AuthorizesResourceAccess
      * The config/scope domain this resource reads from (e.g. 'blueprints').
      */
     abstract protected function domain(): string;
+
+    /**
+     * Content resources use the router itself for exact-record/site permission,
+     * field filtering, fresh request state and the response-size ceiling.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    protected function readThroughRouter(BaseRouter $router, array $arguments): Response
+    {
+        if (! config('statamic.mcp.resources.enabled', true)) {
+            $this->refuse('MCP resources are disabled', 'PERMISSION_DENIED');
+        }
+
+        $result = $router->facet('read')->execute($arguments);
+
+        if (($result['success'] ?? null) === false) {
+            $error = is_array($result['error'] ?? null) ? $result['error'] : [];
+            $message = is_string($error['message'] ?? null) ? $error['message'] : 'The resource could not be read.';
+
+            throw new ResourceReadRefused($message, [...$error, 'code' => is_string($error['code'] ?? null) ? $error['code'] : 'INTERNAL_ERROR']);
+        }
+
+        return Response::json($result);
+    }
 
     /**
      * Determine whether the current caller may read this resource.
@@ -40,104 +64,56 @@ trait AuthorizesResourceAccess
      */
     protected function denyReason(?string $handle = null): ?string
     {
-        // CLI runs as the site operator; the resource policy still applies below.
-        $isCli = McpContext::isCli();
-
-        if (! $isCli) {
-            $domain = $this->domain();
-
-            // Deliberately NOT gated on tools.{domain}.enabled. That switch turns
-            // off a tool that can create, update and delete; sites keeping their
-            // content model in Git switch it off for exactly that reason, and
-            // doing so also removed the only read-only way to learn a
-            // blueprint's fields — while the server's own instructions tell
-            // agents to read the blueprint before every write (#54). Reads have
-            // their own switch.
-            if (! config('statamic.mcp.resources.enabled', true)) {
-                return 'MCP resources are disabled';
-            }
-
-            /** @var User|null $user */
-            $user = auth()->user();
-
-            if (! $user) {
-                return 'Authentication required';
-            }
-
-            /** @var McpTokenData|null $token */
-            $token = request()->attributes->get('mcp_token');
-
-            if ($token !== null) {
-                $scope = TokenScope::tryFrom("{$domain}:read");
-
-                /** @var TokenService $tokenService */
-                $tokenService = app(TokenService::class);
-
-                if ($scope !== null && ! $tokenService->hasScope($token, $scope)) {
-                    Log::warning('MCP resource denied: token missing scope', [
-                        'domain' => $domain,
-                        'required_scope' => $scope->value,
-                        'token_id' => $token->id,
-                        'ip' => request()->ip(),
-                    ]);
-
-                    return "Token missing required scope: {$scope->value}";
-                }
-            }
-
-            if (
-                config('statamic.mcp.resources.require_statamic_permission', true)
-                && ! $user->isSuper()
-                && ! $this->hasStatamicPermission($user)
-            ) {
-                return 'Insufficient Statamic permissions';
-            }
+        $denial = app(InstallationProfile::class)->denial($this->domain(), 'get', writes: false);
+        if ($denial !== null) {
+            return $denial;
+        }
+        // Deliberately NOT gated on tools.{domain}.enabled. That switch turns
+        // off a tool that can create, update and delete; sites keeping their
+        // content model in Git switch it off for exactly that reason, and
+        // doing so also removed the only read-only way to learn a blueprint's
+        // fields — while the server's own instructions tell agents to read the
+        // blueprint before every write (#54). Reads have their own switch.
+        if (! McpContext::isCli() && ! config('statamic.mcp.resources.enabled', true)) {
+            return 'MCP resources are disabled';
         }
 
-        // The resource policy is a site-wide admin policy and applies in every
-        // context, CLI included.
-        if ($handle !== null) {
-            /** @var ResourcePolicy $policy */
-            $policy = app(ResourcePolicy::class);
+        $scope = TokenScope::tryFrom("{$this->domain()}:read");
 
-            if (! $policy->canAccess($this->domain(), $handle, 'read')) {
-                return "Read access to '{$handle}' is not permitted by resource policy";
-            }
-        }
-
-        return null;
+        return app(McpAuthorizer::class)->denial(new McpCall(
+            domain: $this->domain(),
+            action: 'get',
+            scopes: $scope === null ? [] : [$scope],
+            permissions: config('statamic.mcp.resources.require_statamic_permission', true) ? [$this->requiredPermissions()] : [],
+            handle: $handle,
+            mode: 'read',
+        ))['message'] ?? null;
     }
 
     /**
-     * The Statamic permission backing this resource's domain.
+     * The Statamic permissions backing this resource's domain: any one of them.
      *
      * The same three BlueprintsRouter accepts on its read actions: the two
      * surfaces serve the same data, so they must not disagree about who may
      * see it. Change one, change the other.
+     *
+     * @return list<string>
      */
-    protected function hasStatamicPermission(User $user): bool
+    protected function requiredPermissions(): array
     {
-        return $user->hasPermission('configure fields')
-            || $user->hasPermission('configure collections')
-            || $user->hasPermission('configure taxonomies');
+        return ['configure fields', 'configure collections', 'configure taxonomies'];
     }
 
     /**
-     * An expected refusal, shaped as a normal result rather than an error.
+     * Refuse the read with a JSON-RPC error rather than a result.
      *
-     * laravel/mcp's ReadResource is not Errable, so anything returned through
-     * Response::error() becomes JSON-RPC -32603 and HTTP 500 — which a hosted
-     * client behind a proxy shows as a bare 502 with the message gone, making
-     * "you lack permission" indistinguishable from an outage (#55). Tools avoid
-     * this by carrying their errors inside a normal result; resources now do
-     * the same, so the reason survives the round trip.
+     * A refusal returned as contents was a successful resources/read, cached
+     * and shown to the model as the resource. ReadPermittedResource turns this
+     * into -32602 with the reason in the message and `data.code`, never into
+     * the -32603/HTTP 500 that Response::error() would give (#55).
      */
-    protected function refusal(string $message, string $code): Response
+    protected function refuse(string $message, string $code): never
     {
-        return Response::json([
-            'success' => false,
-            'error' => $message,
-            'code' => $code,
-        ]);
+        throw new ResourceReadRefused($message, ['code' => $code]);
     }
 }

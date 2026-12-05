@@ -75,6 +75,24 @@ class AssetUploadSafetyTest extends TestCase
         $this->assertSame([], Storage::disk('assets')->allFiles());
     }
 
+    #[DataProvider('writeActions')]
+    public function test_the_containers_validation_rules_apply(string $action): void
+    {
+        AssetContainer::find('images')->validationRules(['image'])->save();
+
+        $result = $this->router->execute([
+            'action' => $action,
+            'resource_type' => 'asset',
+            'container' => 'images',
+            'filename' => 'notes.txt',
+            'content' => 'plain text',
+        ]);
+
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('image', strtolower($result['errors'][0]));
+        $this->assertSame([], Storage::disk('assets')->allFiles());
+    }
+
     public function test_a_site_can_allow_an_extra_extension(): void
     {
         config(['statamic.assets.additional_uploadable_extensions' => ['ics']]);

@@ -102,6 +102,37 @@ class EntriesLocalizeTest extends TestCase
         $this->assertSame('Thuis', $localized->value('title'));
     }
 
+    public function test_a_published_source_can_be_localized_as_a_draft(): void
+    {
+        config(['statamic.revisions.enabled' => false]);
+        Entry::find('home')->published(true)->save();
+        $result = $this->router->execute([
+            'action' => 'localize', 'collection' => $this->collectionHandle,
+            'id' => 'home', 'site' => 'en', 'data' => ['published' => false],
+        ]);
+
+        $this->assertTrue($result['success'], json_encode($result));
+        $this->assertFalse(Entry::find('home')->in('en')->published());
+        $this->assertTrue(Entry::find('home')->published());
+        $this->assertSame('Thuis', Entry::find('home')->in('en')->value('title'));
+    }
+
+    public function test_a_published_source_is_localized_as_a_draft_by_default(): void
+    {
+        config(['statamic.revisions.enabled' => false]);
+        Entry::find('home')->published(true)->save();
+        $draft = $this->router->execute([
+            'action' => 'localize', 'collection' => $this->collectionHandle,
+            'id' => 'home', 'site' => 'en', 'data' => ['title' => 'Home'],
+        ]);
+
+        // Like the Control Panel's localize, which stores a draft.
+        $this->assertTrue($draft['success'], json_encode($draft));
+        $this->assertFalse($draft['data']['entry']['published']);
+        $this->assertFalse(Entry::find('home')->in('en')->published());
+        $this->assertTrue(Entry::find('home')->published());
+    }
+
     public function test_refuses_when_a_localization_already_exists(): void
     {
         $this->router->execute([
@@ -255,5 +286,42 @@ class EntriesLocalizeTest extends TestCase
         $this->assertTrue($result['success'], json_encode($result['errors'] ?? []));
         $this->assertSame('Welcome', Entry::find('home')->in('en')->get('intro'));
         $this->assertSame('Welkom', Entry::find('home')->get('intro'));
+    }
+
+    public function test_a_required_field_inherited_from_the_origin_satisfies_localize_and_update(): void
+    {
+        Blueprint::make('pages')->setNamespace("collections.{$this->collectionHandle}")->setContents([
+            'fields' => [
+                ['handle' => 'title', 'field' => ['type' => 'text', 'validate' => ['required']]],
+                ['handle' => 'intro', 'field' => ['type' => 'textarea']],
+                ['handle' => 'slug', 'field' => ['type' => 'slug', 'validate' => ['required']]],
+            ],
+        ])->save();
+
+        // Statamic validates the localization's full values, origin included,
+        // and stores only the localized keys.
+        $localized = $this->router->execute([
+            'action' => 'localize', 'collection' => $this->collectionHandle,
+            'id' => 'home', 'site' => 'en', 'data' => ['intro' => 'Welcome'],
+        ]);
+        $this->assertTrue($localized['success'], json_encode($localized));
+
+        $updated = $this->router->execute([
+            'action' => 'update', 'collection' => $this->collectionHandle,
+            'id' => 'home', 'site' => 'en', 'data' => ['intro' => 'Welcome back'],
+        ]);
+        $this->assertTrue($updated['success'], json_encode($updated));
+
+        $stored = Entry::find('home')->in('en')->data()->all();
+        $this->assertSame('Welcome back', $stored['intro']);
+        $this->assertArrayNotHasKey('title', $stored);
+        $this->assertSame('Thuis', Entry::find('home')->in('en')->value('title'));
+
+        // A required field still cannot be cleared.
+        $cleared = $this->router->execute([
+            'action' => 'update', 'collection' => $this->collectionHandle,
+            'id' => 'home', 'site' => 'en', 'data' => ['title' => ''],
+        ]);
+        $this->assertFalse($cleared['success'], json_encode($cleared));
     }
 }

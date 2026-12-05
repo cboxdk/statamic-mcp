@@ -1,7 +1,7 @@
 {
     "bomFormat": "CycloneDX",
     "specVersion": "1.5",
-    "serialNumber": "urn:uuid:d1bf737e-6b80-7d35-5f16-d7d5bcd27ec1",
+    "serialNumber": "urn:uuid:c0e53cce-05eb-7972-5889-21a6cc276062",
     "version": 1,
     "metadata": {
         "tools": [
@@ -351,11 +351,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/fidry/cpu-core-counter@1.4.1",
+            "bom-ref": "pkg:composer/fidry/cpu-core-counter@1.5.0",
             "group": "fidry",
             "name": "cpu-core-counter",
-            "version": "1.4.1",
-            "purl": "pkg:composer/fidry/cpu-core-counter@1.4.1",
+            "version": "1.5.0",
+            "purl": "pkg:composer/fidry/cpu-core-counter@1.5.0",
             "scope": "optional",
             "licenses": [
                 {
@@ -368,17 +368,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "d384a7d0d6e67aa497327260ca95023e92dc2032"
+                    "content": "89ae8704b52a5a762789503878ed632fc172b3cc"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/filp/whoops@2.19.3",
+            "bom-ref": "pkg:composer/filp/whoops@2.19.4",
             "group": "filp",
             "name": "whoops",
-            "version": "2.19.3",
-            "purl": "pkg:composer/filp/whoops@2.19.3",
+            "version": "2.19.4",
+            "purl": "pkg:composer/filp/whoops@2.19.4",
             "scope": "optional",
             "licenses": [
                 {
@@ -391,7 +391,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "d5480d53f10069dc4620a39f87e38e8945d47322"
+                    "content": "288a6cf33ce1fc97118b5e04e8c9ab0b59d261fb"
                 }
             ]
         },
@@ -443,11 +443,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/guzzlehttp/guzzle@7.17.0",
+            "bom-ref": "pkg:composer/guzzlehttp/guzzle@7.17.2",
             "group": "guzzlehttp",
             "name": "guzzle",
-            "version": "7.17.0",
-            "purl": "pkg:composer/guzzlehttp/guzzle@7.17.0",
+            "version": "7.17.2",
+            "purl": "pkg:composer/guzzlehttp/guzzle@7.17.2",
             "scope": "required",
             "licenses": [
                 {
@@ -460,7 +460,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "f61ba5ea0a55032a55ddbb72cab7d307c1043654"
+                    "content": "fb9a458ae0be20eb36c5d16fefdf3ee4e303f080"
                 }
             ]
         },
@@ -627,11 +627,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/intervention/image@4.4.1",
+            "bom-ref": "pkg:composer/intervention/image@4.4.2",
             "group": "intervention",
             "name": "image",
-            "version": "4.4.1",
-            "purl": "pkg:composer/intervention/image@4.4.1",
+            "version": "4.4.2",
+            "purl": "pkg:composer/intervention/image@4.4.2",
             "scope": "required",
             "licenses": [
                 {
@@ -644,7 +644,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "3a47838f2e0f4ec6c8c9b43a5d73ac985b975830"
+                    "content": "7d8ef63ee95368f5ca13636b5d32acf4b48ca2db"
                 }
             ]
         },
@@ -752,11 +752,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/laravel/framework@v13.44.1",
+            "bom-ref": "pkg:composer/laravel/framework@v13.45.0",
             "group": "laravel",
             "name": "framework",
-            "version": "v13.44.1",
-            "purl": "pkg:composer/laravel/framework@v13.44.1",
+            "version": "v13.45.0",
+            "purl": "pkg:composer/laravel/framework@v13.45.0",
             "scope": "required",
             "licenses": [
                 {
@@ -769,7 +769,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "8a8c4a84852869e13190d89f9da873cd9a70f14c"
+                    "content": "d511e1f6376ba37d2de4bd30cefc4acbd1b800ea"
                 }
             ]
         },
@@ -913,11 +913,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/league/commonmark@2.10.9",
+            "bom-ref": "pkg:composer/league/commonmark@2.10.11",
             "group": "league",
             "name": "commonmark",
-            "version": "2.10.9",
-            "purl": "pkg:composer/league/commonmark@2.10.9",
+            "version": "2.10.11",
+            "purl": "pkg:composer/league/commonmark@2.10.11",
             "scope": "required",
             "licenses": [
                 {
@@ -930,7 +930,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "ab5ff8c80fd69abaeb4d57d7711d389248f219e4"
+                    "content": "6b3e51fc89ef73ae5f0178ebe4e426492c230c07"
                 }
             ]
         },
@@ -959,11 +959,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/league/csv@9.30.0",
+            "bom-ref": "pkg:composer/league/csv@9.30.1",
             "group": "league",
             "name": "csv",
-            "version": "9.30.0",
-            "purl": "pkg:composer/league/csv@9.30.0",
+            "version": "9.30.1",
+            "purl": "pkg:composer/league/csv@9.30.1",
             "scope": "required",
             "licenses": [
                 {
@@ -976,7 +976,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "710d3c7db4a50691951b0465a10c552e08a56c07"
+                    "content": "1f06e189bb56e5b5ab86b52b5d484ade97b64797"
                 }
             ]
         },
@@ -1028,11 +1028,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/league/glide@4.2.0",
+            "bom-ref": "pkg:composer/league/glide@4.2.1",
             "group": "league",
             "name": "glide",
-            "version": "4.2.0",
-            "purl": "pkg:composer/league/glide@4.2.0",
+            "version": "4.2.1",
+            "purl": "pkg:composer/league/glide@4.2.1",
             "scope": "required",
             "licenses": [
                 {
@@ -1045,7 +1045,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "704e51e1bf4af99a9efd6d3083d7fab41718e8f1"
+                    "content": "1a30fd6d47e9987474d6f928102142c30737eb07"
                 }
             ]
         },
@@ -1074,11 +1074,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/league/uri-interfaces@7.10.0",
+            "bom-ref": "pkg:composer/league/uri-interfaces@7.10.1",
             "group": "league",
             "name": "uri-interfaces",
-            "version": "7.10.0",
-            "purl": "pkg:composer/league/uri-interfaces@7.10.0",
+            "version": "7.10.1",
+            "purl": "pkg:composer/league/uri-interfaces@7.10.1",
             "scope": "required",
             "licenses": [
                 {
@@ -1091,17 +1091,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "ea66240cff4ae9a56ce85d577a04d038b771e51c"
+                    "content": "fc6586f439980add067357477e4f6d7be4209ab0"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/league/uri@7.10.0",
+            "bom-ref": "pkg:composer/league/uri@7.10.1",
             "group": "league",
             "name": "uri",
-            "version": "7.10.0",
-            "purl": "pkg:composer/league/uri@7.10.0",
+            "version": "7.10.1",
+            "purl": "pkg:composer/league/uri@7.10.1",
             "scope": "required",
             "licenses": [
                 {
@@ -1114,7 +1114,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "be89e2382e37acdef232259071ade5180821397b"
+                    "content": "c376d3a2e99e6dee74708116fa8424dbec77021b"
                 }
             ]
         },
@@ -1235,11 +1235,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/nesbot/carbon@3.15.1",
+            "bom-ref": "pkg:composer/nesbot/carbon@3.15.2",
             "group": "nesbot",
             "name": "carbon",
-            "version": "3.15.1",
-            "purl": "pkg:composer/nesbot/carbon@3.15.1",
+            "version": "3.15.2",
+            "purl": "pkg:composer/nesbot/carbon@3.15.2",
             "scope": "required",
             "licenses": [
                 {
@@ -1252,7 +1252,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "ce0e5636fae7d1e99856eb70cae4c719a284aa08"
+                    "content": "43b160763c066ffa86450b215fde6253e5c866b1"
                 }
             ]
         },
@@ -1324,11 +1324,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/nikic/php-parser@v5.9.0",
+            "bom-ref": "pkg:composer/nikic/php-parser@v5.10.0",
             "group": "nikic",
             "name": "php-parser",
-            "version": "v5.9.0",
-            "purl": "pkg:composer/nikic/php-parser@v5.9.0",
+            "version": "v5.10.0",
+            "purl": "pkg:composer/nikic/php-parser@v5.10.0",
             "scope": "required",
             "licenses": [
                 {
@@ -1341,7 +1341,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "9e33da9553fe7786f0962b35f4e4ecf01be89def"
+                    "content": "95d3450d7b8421795182fb4e310aa3c949423fa7"
                 }
             ]
         },
@@ -1388,6 +1388,75 @@
                 {
                     "alg": "SHA-1",
                     "content": "9b85ae4d802403bfc004ea633ce542bc262ee5c3"
+                }
+            ]
+        },
+        {
+            "type": "library",
+            "bom-ref": "pkg:composer/opis/json-schema@2.6.3",
+            "group": "opis",
+            "name": "json-schema",
+            "version": "2.6.3",
+            "purl": "pkg:composer/opis/json-schema@2.6.3",
+            "scope": "required",
+            "licenses": [
+                {
+                    "license": {
+                        "id": "Apache-2.0"
+                    }
+                }
+            ],
+            "description": "Json Schema Validator for PHP",
+            "hashes": [
+                {
+                    "alg": "SHA-1",
+                    "content": "fa37275e1604aee00d2868a22c432302e4455751"
+                }
+            ]
+        },
+        {
+            "type": "library",
+            "bom-ref": "pkg:composer/opis/string@2.2.0",
+            "group": "opis",
+            "name": "string",
+            "version": "2.2.0",
+            "purl": "pkg:composer/opis/string@2.2.0",
+            "scope": "required",
+            "licenses": [
+                {
+                    "license": {
+                        "id": "Apache-2.0"
+                    }
+                }
+            ],
+            "description": "Multibyte strings as objects",
+            "hashes": [
+                {
+                    "alg": "SHA-1",
+                    "content": "56523d2610f4bf77b7400644b4cadf578b157a11"
+                }
+            ]
+        },
+        {
+            "type": "library",
+            "bom-ref": "pkg:composer/opis/uri@1.2.0",
+            "group": "opis",
+            "name": "uri",
+            "version": "1.2.0",
+            "purl": "pkg:composer/opis/uri@1.2.0",
+            "scope": "required",
+            "licenses": [
+                {
+                    "license": {
+                        "id": "Apache-2.0"
+                    }
+                }
+            ],
+            "description": "Build, parse and validate URIs and URI-templates",
+            "hashes": [
+                {
+                    "alg": "SHA-1",
+                    "content": "d3d5d7fd43acb178d5dc16d2e1b18b2ab8235c47"
                 }
             ]
         },
@@ -1462,11 +1531,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/orchestra/testbench-core@v11.6.1",
+            "bom-ref": "pkg:composer/orchestra/testbench-core@v11.6.2",
             "group": "orchestra",
             "name": "testbench-core",
-            "version": "v11.6.1",
-            "purl": "pkg:composer/orchestra/testbench-core@v11.6.1",
+            "version": "v11.6.2",
+            "purl": "pkg:composer/orchestra/testbench-core@v11.6.2",
             "scope": "optional",
             "licenses": [
                 {
@@ -1479,17 +1548,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "237c374996a8346fa76b8002a02fb65000bb95a7"
+                    "content": "cf3a2a4f9c96dacd6bbfa25db18103a9082a9a96"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/orchestra/testbench@v11.3.0",
+            "bom-ref": "pkg:composer/orchestra/testbench@v11.3.1",
             "group": "orchestra",
             "name": "testbench",
-            "version": "v11.3.0",
-            "purl": "pkg:composer/orchestra/testbench@v11.3.0",
+            "version": "v11.3.1",
+            "purl": "pkg:composer/orchestra/testbench@v11.3.1",
             "scope": "optional",
             "licenses": [
                 {
@@ -1502,7 +1571,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "7081895e5bbbdf2fd333fdf34e8ddec6cd4db713"
+                    "content": "c26e25ce940757e2acddbb8b8ca52bcc8878320a"
                 }
             ]
         },
@@ -1830,11 +1899,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/phpstan/phpdoc-parser@2.4.2",
+            "bom-ref": "pkg:composer/phpstan/phpdoc-parser@2.6.1",
             "group": "phpstan",
             "name": "phpdoc-parser",
-            "version": "2.4.2",
-            "purl": "pkg:composer/phpstan/phpdoc-parser@2.4.2",
+            "version": "2.6.1",
+            "purl": "pkg:composer/phpstan/phpdoc-parser@2.6.1",
             "scope": "required",
             "licenses": [
                 {
@@ -1847,17 +1916,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "f80e753caa465ab4f93cb265ae32e2e8cb02c3f3"
+                    "content": "1bc0488cf416c438c4b2194bebf57840f16c1eb6"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/phpstan/phpstan@2.3.7",
+            "bom-ref": "pkg:composer/phpstan/phpstan@2.4.0",
             "group": "phpstan",
             "name": "phpstan",
-            "version": "2.3.7",
-            "purl": "pkg:composer/phpstan/phpstan@2.3.7",
+            "version": "2.4.0",
+            "purl": "pkg:composer/phpstan/phpstan@2.4.0",
             "scope": "optional",
             "licenses": [
                 {
@@ -1870,17 +1939,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "90c91c2498849ab8cc4e873864bbf1cb2bf6ea12"
+                    "content": "ea68c21b4f16a6969196a8c663dcf58e7bae5504"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/phpunit/php-code-coverage@14.5.2",
+            "bom-ref": "pkg:composer/phpunit/php-code-coverage@14.6.0",
             "group": "phpunit",
             "name": "php-code-coverage",
-            "version": "14.5.2",
-            "purl": "pkg:composer/phpunit/php-code-coverage@14.5.2",
+            "version": "14.6.0",
+            "purl": "pkg:composer/phpunit/php-code-coverage@14.6.0",
             "scope": "optional",
             "licenses": [
                 {
@@ -1893,7 +1962,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "2f122b9b48af71ad9b4448368febc26af86534c9"
+                    "content": "49ea4372ef9e87b61f2ce19b22e068ec4ce7cd69"
                 }
             ]
         },
@@ -2865,11 +2934,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/statamic/cms@v6.44.0",
+            "bom-ref": "pkg:composer/statamic/cms@v6.44.2",
             "group": "statamic",
             "name": "cms",
-            "version": "v6.44.0",
-            "purl": "pkg:composer/statamic/cms@v6.44.0",
+            "version": "v6.44.2",
+            "purl": "pkg:composer/statamic/cms@v6.44.2",
             "scope": "required",
             "licenses": [
                 {
@@ -2882,7 +2951,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "dad88809575288c18cba8f18b2925c7130e45571"
+                    "content": "c10e770220aa19614a84c909397e66f2fb7f4837"
                 }
             ]
         },
@@ -2933,11 +3002,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/clock@v8.1.9",
+            "bom-ref": "pkg:composer/symfony/clock@v8.2.0",
             "group": "symfony",
             "name": "clock",
-            "version": "v8.1.9",
-            "purl": "pkg:composer/symfony/clock@v8.1.9",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/clock@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -2950,17 +3019,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "945ea3b64d6da9c1c2c354fe5c07b27455df6442"
+                    "content": "7e6b34563da2870b8041066a12f21e2f69101458"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/console@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/console@v8.2.0",
             "group": "symfony",
             "name": "console",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/console@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/console@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -2973,17 +3042,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "20d14376137e111569de1f62ba4274731a9c9345"
+                    "content": "ea1860277087a43c75a02591d71a5a217682f494"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/css-selector@v8.1.10",
+            "bom-ref": "pkg:composer/symfony/css-selector@v8.2.0",
             "group": "symfony",
             "name": "css-selector",
-            "version": "v8.1.10",
-            "purl": "pkg:composer/symfony/css-selector@v8.1.10",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/css-selector@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3025,11 +3094,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/error-handler@v8.1.10",
+            "bom-ref": "pkg:composer/symfony/error-handler@v8.2.0",
             "group": "symfony",
             "name": "error-handler",
-            "version": "v8.1.10",
-            "purl": "pkg:composer/symfony/error-handler@v8.1.10",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/error-handler@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3042,7 +3111,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "84c6d73f990ae22dbd45625c056d7ff99ca6810d"
+                    "content": "ea571e24449e210a6b1f0d292f8374c95f63731f"
                 }
             ]
         },
@@ -3071,11 +3140,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/event-dispatcher@v8.1.5",
+            "bom-ref": "pkg:composer/symfony/event-dispatcher@v8.2.0",
             "group": "symfony",
             "name": "event-dispatcher",
-            "version": "v8.1.5",
-            "purl": "pkg:composer/symfony/event-dispatcher@v8.1.5",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/event-dispatcher@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3088,17 +3157,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "7458da64220376b2e0dc2d8451bf43382c1ad297"
+                    "content": "b18c4241475a44e262ceee9066eac8927324a64c"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/finder@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/finder@v8.2.0",
             "group": "symfony",
             "name": "finder",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/finder@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/finder@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3111,17 +3180,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "7022913b72c56ac5123922726aa94f2f98b726ad"
+                    "content": "79610bbc37de349047f9a85676f6aa5ce4308e51"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/http-foundation@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/http-foundation@v8.2.0",
             "group": "symfony",
             "name": "http-foundation",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/http-foundation@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/http-foundation@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3134,17 +3203,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "8061f6d6b6ec8fc5075b5f39c8ddca83110da9c6"
+                    "content": "1685f3e33f16f0114c3232f470da627090d9ce48"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/http-kernel@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/http-kernel@v8.2.0",
             "group": "symfony",
             "name": "http-kernel",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/http-kernel@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/http-kernel@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3157,17 +3226,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "cd6146b67375122b050c25cfb1a49b6fe6fc4adb"
+                    "content": "76872b19c99773485622d973cfa3c0a9bdf5f847"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/lock@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/lock@v8.2.0",
             "group": "symfony",
             "name": "lock",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/lock@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/lock@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3180,17 +3249,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "2af660644c6a52d5fbb65b459b55f63c13c37066"
+                    "content": "39862b1c3fe5d874ba4f6979ace2f06791df0524"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/mailer@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/mailer@v8.2.0",
             "group": "symfony",
             "name": "mailer",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/mailer@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/mailer@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3203,17 +3272,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "535515ab0bdc7efbfb7161fe23c6bf7434e26b93"
+                    "content": "b328a1749e4842ff2ded121aee5dcc45e5df80b7"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/mime@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/mime@v8.2.0",
             "group": "symfony",
             "name": "mime",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/mime@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/mime@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3226,7 +3295,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "4bf4ecda5ac1f1db2e9a0793675d2fc69d7cc864"
+                    "content": "e25af849162db5d5a8cfc54f26c9294546ddef50"
                 }
             ]
         },
@@ -3531,34 +3600,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/polyfill-uuid@v1.43.0",
-            "group": "symfony",
-            "name": "polyfill-uuid",
-            "version": "v1.43.0",
-            "purl": "pkg:composer/symfony/polyfill-uuid@v1.43.0",
-            "scope": "required",
-            "licenses": [
-                {
-                    "license": {
-                        "id": "MIT"
-                    }
-                }
-            ],
-            "description": "Symfony polyfill for uuid functions",
-            "hashes": [
-                {
-                    "alg": "SHA-1",
-                    "content": "b23ff8245cc5c4479ea2be3d0132d2e6dd433993"
-                }
-            ]
-        },
-        {
-            "type": "library",
-            "bom-ref": "pkg:composer/symfony/process@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/process@v8.2.0",
             "group": "symfony",
             "name": "process",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/process@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/process@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3571,17 +3617,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "4969fe2cf92f0075b070ab2bc0faef2734114bae"
+                    "content": "2c176461fd9614ffa1bb292ca7c95205d0e928c9"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/property-access@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/property-access@v8.2.0",
             "group": "symfony",
             "name": "property-access",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/property-access@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/property-access@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3594,17 +3640,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "9fa222376100d95cf2fbd3219bbf2c66e2165461"
+                    "content": "ef39edef17b04c451ef16d3c384b055a540c544d"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/property-info@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/property-info@v8.2.0",
             "group": "symfony",
             "name": "property-info",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/property-info@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/property-info@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3617,17 +3663,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "db26e0db6bb2b548c25b48e3a407c43aaa0fcb1e"
+                    "content": "b9383c59655b11ce74c656580470a386ffb36a8f"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/routing@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/routing@v8.2.0",
             "group": "symfony",
             "name": "routing",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/routing@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/routing@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3640,17 +3686,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "55df7515cdd7769113e46dbeba7942c1ccab8590"
+                    "content": "8011ee5bd1b7a9236b9f2292ca8e674ab2c8ca0a"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/serializer@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/serializer@v8.2.0",
             "group": "symfony",
             "name": "serializer",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/serializer@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/serializer@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3663,7 +3709,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "0d8d656317c5213a0858ad7868fe19e0072f094f"
+                    "content": "1f4e3b5cde126e0c542bbead01fcfe4611a693cb"
                 }
             ]
         },
@@ -3692,11 +3738,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/string@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/string@v8.2.0",
             "group": "symfony",
             "name": "string",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/string@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/string@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3709,7 +3755,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "b3f937ce8203f33efea3cce084ad4a9f0cce97c5"
+                    "content": "24a5a339853a0742edfc8a456d55e3314d489555"
                 }
             ]
         },
@@ -3738,11 +3784,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/translation@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/translation@v8.2.0",
             "group": "symfony",
             "name": "translation",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/translation@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/translation@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3755,17 +3801,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "413000a518ef8c989696b7c9b0f75cb2c29779af"
+                    "content": "264c617ec5632d333b0802fa17c3736ecce72125"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/type-info@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/type-info@v8.2.0",
             "group": "symfony",
             "name": "type-info",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/type-info@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/type-info@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3778,17 +3824,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "3e38aea07b658dee29691be8f3c3510bee88782c"
+                    "content": "5c580dedcbcd312b8544af28f0a6bb7cf375d4fc"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/uid@v8.1.9",
+            "bom-ref": "pkg:composer/symfony/uid@v8.2.0",
             "group": "symfony",
             "name": "uid",
-            "version": "v8.1.9",
-            "purl": "pkg:composer/symfony/uid@v8.1.9",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/uid@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3801,17 +3847,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "cb487cf30380f0b0b090973bb9c0588193c06685"
+                    "content": "99e23541e3c9f3ef266be02ff7556671bbdd4544"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/var-dumper@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/var-dumper@v8.2.0",
             "group": "symfony",
             "name": "var-dumper",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/var-dumper@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/var-dumper@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3824,17 +3870,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "f681b9e07afd027556e5b1eda96fcad5a27a2b98"
+                    "content": "459bfdcf52cdea470ff75ce9a81b91acf6b90964"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/var-exporter@v8.1.10",
+            "bom-ref": "pkg:composer/symfony/var-exporter@v8.2.0",
             "group": "symfony",
             "name": "var-exporter",
-            "version": "v8.1.10",
-            "purl": "pkg:composer/symfony/var-exporter@v8.1.10",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/var-exporter@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3847,17 +3893,17 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "e94442cdefc1df995528d26acb40d25c2d50504d"
+                    "content": "928c131f248af2221532d33c389d06b4575e9b38"
                 }
             ]
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/symfony/yaml@v8.1.12",
+            "bom-ref": "pkg:composer/symfony/yaml@v8.2.0",
             "group": "symfony",
             "name": "yaml",
-            "version": "v8.1.12",
-            "purl": "pkg:composer/symfony/yaml@v8.1.12",
+            "version": "v8.2.0",
+            "purl": "pkg:composer/symfony/yaml@v8.2.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3870,7 +3916,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "deb300ddc3ef3eab0476569fd88d14e3b194881a"
+                    "content": "f73c6c770da98c69037cccfebc314cead3333599"
                 }
             ]
         },
@@ -3899,11 +3945,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/thecodingmachine/safe@v3.4.0",
+            "bom-ref": "pkg:composer/thecodingmachine/safe@v3.5.0",
             "group": "thecodingmachine",
             "name": "safe",
-            "version": "v3.4.0",
-            "purl": "pkg:composer/thecodingmachine/safe@v3.4.0",
+            "version": "v3.5.0",
+            "purl": "pkg:composer/thecodingmachine/safe@v3.5.0",
             "scope": "required",
             "licenses": [
                 {
@@ -3916,7 +3962,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "705683a25bacf0d4860c7dea4d7947bfd09eea19"
+                    "content": "3ac56348fcbaadf7547057320e2795c41e6e0c6d"
                 }
             ]
         },
@@ -4037,11 +4083,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/web-auth/webauthn-lib@5.3.17",
+            "bom-ref": "pkg:composer/web-auth/webauthn-lib@5.3.18",
             "group": "web-auth",
             "name": "webauthn-lib",
-            "version": "5.3.17",
-            "purl": "pkg:composer/web-auth/webauthn-lib@5.3.17",
+            "version": "5.3.18",
+            "purl": "pkg:composer/web-auth/webauthn-lib@5.3.18",
             "scope": "required",
             "licenses": [
                 {
@@ -4054,7 +4100,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "7f38dbcf07cd22ec104fa6eb720df22eb4196b47"
+                    "content": "5fb645912480c0bb4d33b4c3fe5895dc97f83237"
                 }
             ]
         },
@@ -4083,11 +4129,11 @@
         },
         {
             "type": "library",
-            "bom-ref": "pkg:composer/webonyx/graphql-php@v15.39.0",
+            "bom-ref": "pkg:composer/webonyx/graphql-php@v15.52.1",
             "group": "webonyx",
             "name": "graphql-php",
-            "version": "v15.39.0",
-            "purl": "pkg:composer/webonyx/graphql-php@v15.39.0",
+            "version": "v15.52.1",
+            "purl": "pkg:composer/webonyx/graphql-php@v15.52.1",
             "scope": "required",
             "licenses": [
                 {
@@ -4100,7 +4146,7 @@
             "hashes": [
                 {
                     "alg": "SHA-1",
-                    "content": "efa6b239d48f9ebe37ac0407d04a091b3685a869"
+                    "content": "c173db0f9d454b43c400dd82de0f52b285ff8915"
                 }
             ]
         },

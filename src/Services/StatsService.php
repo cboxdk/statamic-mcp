@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Cboxdk\StatamicMcp\Services;
 
+use Cboxdk\StatamicMcp\Mcp\Servers\StatamicMcpServer;
+use Cboxdk\StatamicMcp\Support\McpConfig;
+use Laravel\Mcp\Server\Tool;
 use Statamic\Statamic;
 
 /**
@@ -33,26 +36,18 @@ class StatsService
     }
 
     /**
-     * Get the number of enabled domain routers from configuration.
-     *
-     * Note: This counts tools enabled in config('statamic.mcp.tools'), which
-     * tracks domain routers (e.g., entries, blueprints). It does not reflect
-     * the actual tools registered on the MCP server (which also includes
-     * system tools like discovery and schema).
-     *
-     * Entries that are not a domain block are skipped rather than assumed
-     * away: this read used to type-hint every value as an array, so the first
-     * non-domain key added under `tools` brought the whole dashboard down.
+     * The number of tools a client is offered, counted the way clients see
+     * them: each router as its read and its write (or admin) tool, plus the
+     * tools other packages registered. A domain disabled in config is left
+     * out, as it is from the catalog. A token sees fewer when its scopes do
+     * not reach a tool; with the searchable catalog on, some are reached
+     * through search_tools rather than listed.
      */
     private function getToolCount(): int
     {
-        /** @var array<string, mixed> $tools */
-        $tools = config('statamic.mcp.tools', []);
+        $tools = array_filter(StatamicMcpServer::presentedTools(), fn (Tool $tool): bool => $tool->eligibleForRegistration());
 
-        return count(array_filter(
-            $tools,
-            fn (mixed $tool): bool => is_array($tool) && (bool) ($tool['enabled'] ?? false),
-        ));
+        return count($tools) + count(StatamicMcpServer::registeredReadTools());
     }
 
     /**
@@ -93,10 +88,7 @@ class StatsService
      */
     private function getRateLimitMax(): int
     {
-        /** @var int $max */
-        $max = config('statamic.mcp.rate_limit.max_attempts', 60);
-
-        return $max;
+        return McpConfig::int('rate_limit.max_attempts', 60);
     }
 
     /**

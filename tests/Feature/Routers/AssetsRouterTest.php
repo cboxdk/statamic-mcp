@@ -9,7 +9,9 @@ use Cboxdk\StatamicMcp\Tests\TestCase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Statamic\Assets\AssetContainer as AssetContainerModel;
+use Statamic\Facades\Asset;
 use Statamic\Facades\AssetContainer;
+use Statamic\Facades\Blueprint;
 
 class AssetsRouterTest extends TestCase
 {
@@ -63,12 +65,80 @@ class AssetsRouterTest extends TestCase
 
         $this->assertTrue($result['success']);
         $data = $result['data'];
-        $this->assertArrayHasKey('containers', $data);
-        $this->assertGreaterThanOrEqual(2, count($data['containers']));
+        $this->assertArrayHasKey('items', $data);
+        $this->assertGreaterThanOrEqual(2, count($data['items']));
 
-        $handles = collect($data['containers'])->pluck('handle')->toArray();
+        $handles = collect($data['items'])->pluck('handle')->toArray();
         $this->assertContains('images', $handles);
         $this->assertContains('documents', $handles);
+    }
+
+    public function test_asset_writes_return_full_records_and_versions(): void
+    {
+        $where = ['container' => 'records', 'resource_type' => 'container'];
+        $created = $this->router->execute(['action' => 'create', ...$where, 'data' => ['title' => 'Records', 'disk' => 'assets']]);
+        $this->assertTrue($created['success'], json_encode($created));
+        $read = $this->router->execute(['action' => 'get', ...$where, 'include_counts' => false]);
+        $this->assertSame($read['data']['container'], array_diff_key($created['data']['container'], ['created' => true]));
+        $where['resource_type'] = 'asset';
+        $created = $this->router->execute(['action' => 'create', ...$where, 'filename' => 'note.txt', 'content' => 'Record body', 'data' => ['title' => 'Original']]);
+        $this->assertTrue($created['success'], json_encode($created));
+        $where['path'] = 'note.txt';
+        $read = $this->router->execute(['action' => 'get', ...$where]);
+        $this->assertSame($read['data']['asset'], $created['data']['asset']);
+        $updated = $this->router->execute(['action' => 'update', ...$where, 'data' => ['title' => 'Changed']]);
+        $this->assertTrue($updated['success'], json_encode($updated));
+        $this->assertSame('Changed', $updated['data']['asset']['data']['title']);
+        $this->assertNotSame($created['data']['asset']['version'], $updated['data']['asset']['version']);
+        $read = $this->router->execute(['action' => 'get', ...$where]);
+        $this->assertSame($read['data']['asset']['version'], $updated['data']['asset']['version']);
+        $deleted = $this->router->execute(['action' => 'delete', ...$where]);
+        $this->assertTrue($deleted['success'], json_encode($deleted));
+        $this->assertSame($read['data']['asset'], array_diff_key($deleted['data']['asset'], ['deleted' => true]));
+    }
+
+    public function test_asset_data_is_validated_and_processed_through_the_blueprint(): void
+    {
+        $this->createContainerWithPermissions('validated', 'Validated');
+        Blueprint::make('validated')->setNamespace('assets')->setContents(['fields' => [
+            ['handle' => 'alt', 'field' => ['type' => 'text', 'validate' => ['max:5']]],
+            ['handle' => 'taken_on', 'field' => ['type' => 'date', 'time_enabled' => true]],
+        ]])->save();
+        $where = ['resource_type' => 'asset', 'container' => 'validated'];
+
+        $refused = $this->router->execute(['action' => 'create', ...$where, 'filename' => 'a.txt', 'content' => 'A', 'data' => ['alt' => 'far too long']]);
+        $this->assertFalse($refused['success']);
+        $this->assertStringContainsString('alt', $refused['errors'][0]);
+        $this->assertSame([], Storage::disk('assets')->allFiles());
+
+        $created = $this->router->execute(['action' => 'create', ...$where, 'filename' => 'a.txt', 'content' => 'A', 'data' => ['alt' => 'ok', 'taken_on' => '2026-03-04T10:30:00.000Z']]);
+        $this->assertTrue($created['success'], json_encode($created));
+        $this->assertSame('2026-03-04 10:30', Asset::find('validated::a.txt')->get('taken_on'));
+
+        $refused = $this->router->execute(['action' => 'update', ...$where, 'path' => 'a.txt', 'data' => ['alt' => 'far too long']]);
+        $this->assertFalse($refused['success']);
+        $this->assertSame('ok', Asset::find('validated::a.txt')->get('alt'));
+
+        $updated = $this->router->execute(['action' => 'update', ...$where, 'path' => 'a.txt', 'data' => ['taken_on' => '2026-05-06T08:00:00.000Z', 'focus' => '50-50-1']]);
+        $this->assertTrue($updated['success'], json_encode($updated));
+        $this->assertSame('2026-05-06 08:00', Asset::find('validated::a.txt')->get('taken_on'));
+        $this->assertSame('50-50-1', Asset::find('validated::a.txt')->get('focus'));
+    }
+
+    public function test_copy_hides_denied_metadata_in_the_full_record(): void
+    {
+        $container = $this->createContainerWithPermissions('private_meta', 'Private metadata');
+        Storage::disk('assets')->put('source.txt', 'Public file');
+        $container->makeAsset('source.txt')->data(['title' => 'Visible', 'secret_code' => 'hidden-value'])->save();
+        config(['statamic.mcp.tools.assets.denied_fields' => ['secret_code']]);
+        $result = $this->router->execute([
+            'action' => 'copy', 'resource_type' => 'asset', 'container' => 'private_meta',
+            'path' => 'source.txt', 'destination' => 'target.txt',
+        ]);
+        $this->assertTrue($result['success'], json_encode($result));
+        $this->assertSame('Visible', $result['data']['copy']['data']['title']);
+        $this->assertArrayNotHasKey('secret_code', $result['data']['copy']['data']);
+        $this->assertSame('Public file', Storage::disk('assets')->get('target.txt'));
     }
 
     public function test_get_container(): void
@@ -83,7 +153,7 @@ class AssetsRouterTest extends TestCase
         $result = $this->router->execute([
             'action' => 'get',
             'resource_type' => 'container',
-            'handle' => 'photos',
+            'container' => 'photos',
         ]);
 
         $this->assertTrue($result['success']);
@@ -109,8 +179,8 @@ class AssetsRouterTest extends TestCase
         $result = $this->router->execute([
             'action' => 'create',
             'resource_type' => 'container',
+            'container' => 'test_videos',
             'data' => [
-                'handle' => 'test_videos',
                 'title' => 'Test Video Files',
                 'disk' => 'assets',
                 'allow_uploads' => true,
@@ -137,7 +207,7 @@ class AssetsRouterTest extends TestCase
         $result = $this->router->execute([
             'action' => 'update',
             'resource_type' => 'container',
-            'handle' => 'files',
+            'container' => 'files',
             'data' => [
                 'title' => 'Updated Files',
                 'allow_uploads' => true,
@@ -161,7 +231,7 @@ class AssetsRouterTest extends TestCase
         $result = $this->router->execute([
             'action' => 'delete',
             'resource_type' => 'container',
-            'handle' => 'temp',
+            'container' => 'temp',
         ]);
 
         $this->assertTrue($result['success']);
@@ -185,8 +255,8 @@ class AssetsRouterTest extends TestCase
 
         $this->assertTrue($result['success']);
         $data = $result['data'];
-        $this->assertArrayHasKey('assets', $data);
-        $this->assertArrayHasKey('pagination', $data);
+        $this->assertArrayHasKey('items', $data);
+        $this->assertArrayHasKey('next_cursor', $data);
         $this->assertEquals('test_assets', $data['container']);
     }
 
@@ -217,8 +287,8 @@ class AssetsRouterTest extends TestCase
 
         $this->assertTrue($result['success'], json_encode($result) ?: '');
 
-        $paths = collect($result['data']['assets'])->pluck('path')->sort()->values()->all();
-        $this->assertSame(count($paths), $result['data']['pagination']['total']);
+        $paths = collect($result['data']['items'])->pluck('path')->sort()->values()->all();
+        $this->assertSame(count($paths), $result['data']['total']);
 
         return $paths;
     }
@@ -257,11 +327,20 @@ class AssetsRouterTest extends TestCase
         );
     }
 
-    public function test_list_assets_accepts_folder_filter(): void
+    public function test_list_assets_refuses_the_v3_folder_filter(): void
     {
+        // v3 also read the folder from filters.folder. v4 has one name for it,
+        // and the old one is refused rather than ignored, which would list
+        // the whole container as if the folder had been applied.
         $this->createFolderFixture();
 
-        $this->assertSame(['team/alice.jpg', 'team/bob.jpg'], $this->listedPaths(['filters' => ['folder' => 'team']]));
+        $result = $this->router->execute([
+            'action' => 'list', 'resource_type' => 'asset', 'container' => 'folder_assets',
+            'filters' => ['folder' => 'team'],
+        ]);
+
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('does not take filters', $result['errors'][0]);
     }
 
     public function test_list_assets_rejects_folder_outside_container(): void
@@ -297,7 +376,7 @@ class AssetsRouterTest extends TestCase
         $this->assertArrayHasKey('asset', $result['data']);
     }
 
-    public function test_upload_asset(): void
+    public function test_upload_rejects_non_json_php_file_objects(): void
     {
         $this->createContainerWithPermissions('uploads', 'Uploads', 'assets', [
             'allow_uploads' => true,
@@ -313,10 +392,19 @@ class AssetsRouterTest extends TestCase
             'path' => 'uploads/uploaded.jpg',
         ]);
 
-        // Upload requires source_url, content or file_path
         $this->assertFalse($result['success']);
-        $this->assertNotEmpty($result['errors']);
-        $this->assertStringContainsString('One of source_url', $result['errors'][0]);
+        $this->assertStringContainsString('JSON values', $result['error']['message']);
+    }
+
+    public function test_upload_requires_a_supported_source(): void
+    {
+        $this->createContainerWithPermissions('uploads', 'Uploads', 'assets', ['allow_uploads' => true]);
+        $result = $this->router->execute([
+            'action' => 'upload', 'resource_type' => 'asset', 'container' => 'uploads',
+            'filename' => 'uploaded.jpg',
+        ]);
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('needs source_url or content or file_path', $result['errors'][0]);
     }
 
     public function test_move_asset(): void
@@ -335,10 +423,47 @@ class AssetsRouterTest extends TestCase
             'destination' => 'moved.txt',
         ]);
 
-        // Move operations may fail in test environment due to Stache not indexing files
-        // This test primarily validates the router dispatches to the correct handler
-        $this->assertIsArray($result);
-        $this->assertArrayHasKey('success', $result);
+        $this->assertTrue($result['success'], json_encode($result));
+        $this->assertSame('original.txt', $result['data']['asset']['old_path']);
+        $this->assertSame('moved.txt', $result['data']['asset']['new_path']);
+        $this->assertFalse(Storage::disk('assets')->exists('original.txt'));
+        $this->assertSame('content', Storage::disk('assets')->get('moved.txt'));
+    }
+
+    public function test_move_refuses_to_overwrite_an_existing_file(): void
+    {
+        $this->createContainerWithPermissions('move_test', 'Move Test');
+
+        Storage::disk('assets')->put('original.txt', 'content');
+        Storage::disk('assets')->put('archive/taken.txt', 'other');
+
+        $result = $this->router->execute([
+            'action' => 'move',
+            'resource_type' => 'asset',
+            'container' => 'move_test',
+            'path' => 'original.txt',
+            'destination' => 'archive/taken.txt',
+        ]);
+
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('An asset already exists at move_test::archive/taken.txt', $result['errors'][0]);
+        $this->assertSame('other', Storage::disk('assets')->get('archive/taken.txt'));
+        $this->assertSame('content', Storage::disk('assets')->get('original.txt'));
+
+        // A folder destination that already holds a file of the same name.
+        Storage::disk('assets')->put('archive/original.txt', 'older');
+        $result = $this->router->execute([
+            'action' => 'move',
+            'resource_type' => 'asset',
+            'container' => 'move_test',
+            'path' => 'original.txt',
+            'destination' => 'archive/',
+        ]);
+
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('already exists', $result['errors'][0]);
+        $this->assertSame('older', Storage::disk('assets')->get('archive/original.txt'));
+        $this->assertSame('content', Storage::disk('assets')->get('original.txt'));
     }
 
     public function test_copy_asset(): void
@@ -378,7 +503,7 @@ class AssetsRouterTest extends TestCase
 
         // Rename action doesn't exist in the router
         $this->assertFalse($result['success']);
-        $this->assertStringContainsString('Unknown asset action: rename', $result['errors'][0]);
+        $this->assertStringContainsString("Unknown action 'rename'. Use one of: list, get, create, update, delete, move, copy, upload.", $result['errors'][0]);
     }
 
     public function test_delete_asset(): void
@@ -407,7 +532,7 @@ class AssetsRouterTest extends TestCase
         ]);
 
         $this->assertFalse($result['success']);
-        $this->assertStringContainsString('Unknown container action: invalid', $result['errors'][0]);
+        $this->assertStringContainsString("Unknown action 'invalid'. Use one of: list, get", $result['errors'][0]);
     }
 
     public function test_invalid_type(): void
@@ -429,7 +554,7 @@ class AssetsRouterTest extends TestCase
         ]);
 
         $this->assertFalse($result['success']);
-        $this->assertStringContainsString('Asset container not found', $result['errors'][0]);
+        $this->assertStringContainsString('The get action needs container', $result['errors'][0]);
     }
 
     public function test_missing_container_for_asset_operations(): void
@@ -448,7 +573,7 @@ class AssetsRouterTest extends TestCase
         $result = $this->router->execute([
             'action' => 'get',
             'resource_type' => 'container',
-            'handle' => 'nonexistent',
+            'container' => 'nonexistent',
         ]);
 
         $this->assertFalse($result['success']);
@@ -488,9 +613,11 @@ class AssetsRouterTest extends TestCase
             'destination' => 'moved.txt',
         ]);
 
-        // v6: Container-level permissions removed, move is attempted (may fail in test env due to Stache)
-        $this->assertIsArray($result);
-        $this->assertArrayHasKey('success', $result);
+        // v6: Container-level permissions removed, so the move happens.
+        $this->assertTrue($result['success'], json_encode($result));
+        $this->assertSame('moved.txt', $result['data']['asset']['path']);
+        $this->assertFalse(Storage::disk('assets')->exists('test.txt'));
+        $this->assertSame('content', Storage::disk('assets')->get('moved.txt'));
     }
 
     public function test_rename_not_allowed(): void
@@ -512,6 +639,6 @@ class AssetsRouterTest extends TestCase
         ]);
 
         $this->assertFalse($result['success']);
-        $this->assertStringContainsString('Unknown asset action: rename', $result['errors'][0]);
+        $this->assertStringContainsString("Unknown action 'rename'. Use one of: list, get, create, update, delete, move, copy, upload.", $result['errors'][0]);
     }
 }

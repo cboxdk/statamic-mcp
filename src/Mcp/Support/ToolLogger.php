@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Cboxdk\StatamicMcp\Mcp\Support;
 
 use Cboxdk\StatamicMcp\Contracts\AuditStore;
+use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Cboxdk\StatamicMcp\Storage\Tokens\McpTokenData;
 use Statamic\Contracts\Auth\User;
 
@@ -37,6 +38,8 @@ class ToolLogger
         'ssn',
         'credit_card',
         'card_number',
+        // Connector providers may use arbitrary names for credentials.
+        'connections',
     ];
 
     /**
@@ -57,6 +60,7 @@ class ToolLogger
      * Log a complete tool call (one entry per execution).
      *
      * @param  array<string, mixed>  $arguments
+     * @param  string  $status  an AuditStatus value
      * @param  array<string, mixed>|null  $result
      */
     public static function logToolCall(
@@ -74,7 +78,7 @@ class ToolLogger
         }
 
         $entry = [
-            'level' => in_array($status, ['success', 'warning'], true) ? 'info' : 'error',
+            'level' => in_array($status, [AuditStatus::Success->value, AuditStatus::Warning->value], true) ? 'info' : 'error',
             'message' => self::buildMessage($toolName, $action, $status),
             'tool' => $toolName,
             'status' => $status,
@@ -141,7 +145,7 @@ class ToolLogger
             'level' => 'warning',
             'message' => 'Performance Warning',
             'tool' => $toolName,
-            'status' => 'warning',
+            'status' => AuditStatus::Warning->value,
             'warning' => $warning,
             'duration_ms' => round($duration * 1000, 2),
             'timestamp' => now()->toIso8601String(),
@@ -377,13 +381,17 @@ class ToolLogger
             } elseif (is_string($value) && self::containsSensitiveValue($value)) {
                 $sanitized[$key] = '[REDACTED]';
             } elseif (is_string($value) && strlen($value) > 1000) {
-                $sanitized[$key] = substr($value, 0, 1000) . '... [TRUNCATED]';
+                $sanitized[$key] = mb_strcut($value, 0, 1000, 'UTF-8') . '... [TRUNCATED]';
             } else {
                 $sanitized[$key] = $value;
             }
         }
 
-        return $sanitized;
+        // Per-value truncation alone still permits thousands of short values.
+        // Keep the audit record, but omit an oversized argument block entirely.
+        return strlen(json_encode($sanitized, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)) > 16384
+            ? ['_truncated' => true, '_reason' => 'Audit arguments exceed 16384 bytes.']
+            : $sanitized;
     }
 
     /**

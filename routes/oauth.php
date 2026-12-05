@@ -30,15 +30,19 @@ Route::get('/.well-known/oauth-authorization-server/{path}', [DiscoveryControlle
 
 // OAuth mutation endpoints — enforce HTTPS in production to protect
 // authorization codes, tokens, and client credentials in transit.
+//
+// Each endpoint throttles under its own key (the third throttle argument). A
+// plain throttle:N,M keys on domain and IP alone, so the three shared one
+// bucket and a single register + token + refresh used up registration's 3.
 Route::middleware(EnsureSecureTransport::class)->group(function () {
     // Dynamic Client Registration (RFC 7591)
-    Route::post('/mcp/oauth/register', [RegistrationController::class, 'store'])->middleware('throttle:3,60');
+    Route::post('/mcp/oauth/register', [RegistrationController::class, 'store'])->middleware('throttle:3,60,mcp-oauth-register:');
 
     // Token Exchange (OAuth 2.1 authorization_code grant with PKCE)
-    Route::post('/mcp/oauth/token', [OAuthTokenController::class, 'store'])->middleware('throttle:20,1');
+    Route::post('/mcp/oauth/token', [OAuthTokenController::class, 'store'])->middleware('throttle:20,1,mcp-oauth-token:');
 
     // Token Revocation (RFC 7009)
-    Route::post('/mcp/oauth/revoke', [RevocationController::class, 'revoke'])->middleware('throttle:20,1');
+    Route::post('/mcp/oauth/revoke', [RevocationController::class, 'revoke'])->middleware('throttle:20,1,mcp-oauth-revoke:');
 });
 
 // Authorization endpoints are registered in ServiceProvider::registerOAuthAuthorizeRoutes()
