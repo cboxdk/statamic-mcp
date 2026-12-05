@@ -282,6 +282,24 @@ class EntriesRouterTest extends TestCase
         $this->assertEquals('auto-slug-generation-test', $result['data']['entry']['slug']);
     }
 
+    public function test_create_validates_the_blueprint_even_when_data_holds_only_entry_properties(): void
+    {
+        Blueprint::make('required_title')->setNamespace("collections.{$this->collectionHandle}")->setContents(['fields' => [
+            ['handle' => 'title', 'field' => ['type' => 'text', 'validate' => ['required']]],
+        ]])->save();
+
+        // slug and published are taken out of data, which leaves it empty.
+        $result = $this->router->execute([
+            'action' => 'create',
+            'collection' => $this->collectionHandle,
+            'data' => ['slug' => "untitled-{$this->testId}", 'published' => false],
+        ]);
+
+        $this->assertFalse($result['success'], json_encode($result));
+        $this->assertStringContainsString('title', strtolower(json_encode($result['error'] ?? $result['errors'] ?? [])));
+        $this->assertSame(0, Entry::query()->where('collection', $this->collectionHandle)->count());
+    }
+
     public function test_create_follows_the_collection_default_publish_state(): void
     {
         Collection::find($this->collectionHandle)->defaultPublishState(false)->save();

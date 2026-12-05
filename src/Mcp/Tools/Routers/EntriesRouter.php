@@ -737,59 +737,55 @@ class EntriesRouter extends BaseRouter
         if (! $blueprint) {
             return $this->createErrorResponse('Cannot create entry: Blueprint not found for this collection. A blueprint is required for data validation.', code: ErrorCode::NotFound)->toArray();
         }
-        if (! empty($data)) {
-            // Strip entry-level metadata and coerce values to expected types
-            $data = $this->sanitizeIncomingFieldData($blueprint, $data);
+        // Strip entry-level metadata and coerce values to expected types
+        $data = $this->sanitizeIncomingFieldData($blueprint, $data);
 
-            // Add slug to data for validation if it's set
-            $dataWithSlug = $data;
-            if ($entry->slug()) {
-                $dataWithSlug['slug'] = $entry->slug();
-            }
+        // Add slug to data for validation if it's set
+        $dataWithSlug = $data;
+        if ($entry->slug()) {
+            $dataWithSlug['slug'] = $entry->slug();
+        }
 
-            // Use Statamic's Fields Validator for blueprint-based validation,
-            // then process through fieldtypes for storage format (matches CP pipeline).
-            try {
-                $fields = $blueprint->fields()->addValues($dataWithSlug);
+        // Use Statamic's Fields Validator for blueprint-based validation,
+        // then process through fieldtypes for storage format (matches CP pipeline).
+        try {
+            $fields = $blueprint->fields()->addValues($dataWithSlug);
 
-                // Resolve blueprint-level rule placeholders — Statamic's
-                // default slug field carries
-                // `new UniqueEntryValue({collection}, {id}, {site})`,
-                // which needs {collection} and {site} filled in ({id}
-                // resolves to null: nothing to exclude on create).
-                (new ConditionalFieldsValidator)
-                    ->fields($fields)
-                    ->withConditionValues($dataWithSlug)
-                    ->withContext([
-                        'entry' => $entry,
-                        'collection' => $collection,
-                        'site' => $site,
-                    ])
-                    ->withReplacements([
-                        'collection' => $collection->handle(),
-                        'site' => $site,
-                    ])
-                    ->validate();
+            // Resolve blueprint-level rule placeholders — Statamic's
+            // default slug field carries
+            // `new UniqueEntryValue({collection}, {id}, {site})`,
+            // which needs {collection} and {site} filled in ({id}
+            // resolves to null: nothing to exclude on create).
+            (new ConditionalFieldsValidator)
+                ->fields($fields)
+                ->withConditionValues($dataWithSlug)
+                ->withContext([
+                    'entry' => $entry,
+                    'collection' => $collection,
+                    'site' => $site,
+                ])
+                ->withReplacements([
+                    'collection' => $collection->handle(),
+                    'site' => $site,
+                ])
+                ->validate();
 
-                // Process through fieldtypes (Terms strips prefixes,
-                // Bard normalizes nodes, Relationship wraps values, etc.)
-                // and store only what the caller sent. addValues()
-                // populates every field in the blueprint, so taking all
-                // of values() wrote an explicit null for each field left
-                // alone — a value, not an absence, which later updates
-                // merged into their validation payload and failed on.
-                /** @var array<string, mixed> $processed */
-                $processed = $fields->process()->values()->except(['slug', 'date'])->all();
-                $processed = SeoProFieldData::restoreEmptyValues($blueprint, $processed, $data);
+            // Process through fieldtypes (Terms strips prefixes,
+            // Bard normalizes nodes, Relationship wraps values, etc.)
+            // and store only what the caller sent. addValues()
+            // populates every field in the blueprint, so taking all
+            // of values() wrote an explicit null for each field left
+            // alone — a value, not an absence, which later updates
+            // merged into their validation payload and failed on.
+            /** @var array<string, mixed> $processed */
+            $processed = $fields->process()->values()->except(['slug', 'date'])->all();
+            $processed = SeoProFieldData::restoreEmptyValues($blueprint, $processed, $data);
 
-                $entry->data($this->withPassthroughKeys(array_intersect_key($processed, $data), $data, $blueprint));
-            } catch (ValidationException $e) {
-                return $this->formatValidationError($e);
-            } catch (\Throwable $e) {
-                throw $e;
-            }
-        } else {
-            $entry->data($data);
+            $entry->data($this->withPassthroughKeys(array_intersect_key($processed, $data), $data, $blueprint));
+        } catch (ValidationException $e) {
+            return $this->formatValidationError($e);
+        } catch (\Throwable $e) {
+            throw $e;
         }
         if ($parentRequested) {
             app(CollectionTreeEditor::class)->validate($entry, $requestedParent);
