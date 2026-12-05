@@ -1018,7 +1018,9 @@ class EntriesRouter extends BaseRouter
         if ($policyError = $this->authorizeEntrySite($site)) {
             return $policyError;
         }
-        $localization = $entry->makeLocalization($site);
+        // makeLocalization() copies the origin's state; the CP's localize
+        // stores a draft, so only data.published publishes it.
+        $localization = $entry->makeLocalization($site)->published(false);
         if (array_key_exists('published', $data)) {
             if (! is_bool($data['published'])) {
                 return $this->createErrorResponse('data.published must be a boolean.', field: 'data.published')->toArray();

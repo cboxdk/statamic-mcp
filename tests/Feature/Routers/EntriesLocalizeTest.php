@@ -117,6 +117,22 @@ class EntriesLocalizeTest extends TestCase
         $this->assertSame('Thuis', Entry::find('home')->in('en')->value('title'));
     }
 
+    public function test_a_published_source_is_localized_as_a_draft_by_default(): void
+    {
+        config(['statamic.revisions.enabled' => false]);
+        Entry::find('home')->published(true)->save();
+        $draft = $this->router->execute([
+            'action' => 'localize', 'collection' => $this->collectionHandle,
+            'id' => 'home', 'site' => 'en', 'data' => ['title' => 'Home'],
+        ]);
+
+        // Like the Control Panel's localize, which stores a draft.
+        $this->assertTrue($draft['success'], json_encode($draft));
+        $this->assertFalse($draft['data']['entry']['published']);
+        $this->assertFalse(Entry::find('home')->in('en')->published());
+        $this->assertTrue(Entry::find('home')->published());
+    }
+
     public function test_refuses_when_a_localization_already_exists(): void
     {
         $this->router->execute([

@@ -315,6 +315,8 @@ contain other client configuration secrets; keep them out of version control.
   localization, or answer `NOT_FOUND` if there is none.
 - Entry `create` without `data.published` follows the collection's default publish state
   (`default_status`) instead of always publishing. Send `data.published: true` to publish.
+- Entry `localize` saves a draft unless `data.published` is sent; it no longer copies the
+  origin's published state.
 - System `search` reports `total` as a lower bound while `next_cursor` is set. With
   `catalog.searchable` on, size `rate_limit.max_attempts` for calls, not requests.
 - `tools/list` shows only what the token can use. A fresh v4 config lists every
