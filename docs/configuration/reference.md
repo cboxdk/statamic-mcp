@@ -327,7 +327,7 @@ Configure the OAuth 2.1 authorization server for browser-based MCP client regist
     'client_ttl' => (int) env('STATAMIC_MCP_OAUTH_CLIENT_TTL', 2592000),
     'token_ttl' => (int) env('STATAMIC_MCP_OAUTH_TOKEN_TTL', 604800),
     'refresh_token_ttl' => (int) env('STATAMIC_MCP_OAUTH_REFRESH_TOKEN_TTL', 2592000),
-    'default_scopes' => array_filter(explode(',', env('STATAMIC_MCP_OAUTH_DEFAULT_SCOPES', 'blueprints:read,structures:read,entries:read,terms:read,globals:read,assets:read,system:read,content-facade:read'))),
+    'default_scopes' => array_filter(explode(',', env('STATAMIC_MCP_OAUTH_DEFAULT_SCOPES', 'blueprints:read,structures:read,entries:read,terms:read,globals:read,forms:read,assets:read,system:read,content-facade:read'))),
     'max_clients' => (int) env('STATAMIC_MCP_OAUTH_MAX_CLIENTS', 50),
     'unused_client_ttl' => (int) env('STATAMIC_MCP_OAUTH_UNUSED_CLIENT_TTL', 86400),
     'max_clients_per_ip' => (int) env('STATAMIC_MCP_OAUTH_MAX_CLIENTS_PER_IP', 5),
@@ -480,7 +480,7 @@ STATAMIC_MCP_OAUTH_CODE_TTL=600
 STATAMIC_MCP_OAUTH_CLIENT_TTL=2592000
 STATAMIC_MCP_OAUTH_TOKEN_TTL=604800
 STATAMIC_MCP_OAUTH_REFRESH_TOKEN_TTL=2592000
-STATAMIC_MCP_OAUTH_DEFAULT_SCOPES=blueprints:read,structures:read,entries:read,terms:read,globals:read,assets:read,system:read,content-facade:read
+STATAMIC_MCP_OAUTH_DEFAULT_SCOPES=blueprints:read,structures:read,entries:read,terms:read,globals:read,forms:read,assets:read,system:read,content-facade:read
 STATAMIC_MCP_OAUTH_MAX_CLIENTS=50
 STATAMIC_MCP_OAUTH_MAX_CLIENTS_PER_IP=5
 STATAMIC_MCP_OAUTH_UNUSED_CLIENT_TTL=86400

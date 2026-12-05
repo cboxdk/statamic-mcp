@@ -36,7 +36,7 @@ class ConsentScreenDisclosureTest extends TestCase
         $this->client = $driver->registerClient('Desk client', [$this->redirectUri]);
     }
 
-    private function authorize(string $scope = 'entries:read'): TestResponse
+    private function authorize(?string $scope = 'entries:read'): TestResponse
     {
         $cpRoute = trim((string) config('statamic.cp.route', 'cp'), '/');
 
@@ -58,6 +58,14 @@ class ConsentScreenDisclosureTest extends TestCase
 
         $response->assertSee('desk.example.com');
         $this->assertFalse($response->viewData('page')['props']['client']['verified']);
+    }
+
+    public function test_a_client_asking_for_no_scope_is_offered_the_shipped_read_defaults_including_forms(): void
+    {
+        $props = $this->authorize(null)->assertOk()->viewData('page')['props'];
+
+        $this->assertContains('forms:read', $props['defaultScopes']);
+        $this->assertContains('entries:read', $props['defaultScopes']);
     }
 
     public function test_delete_and_admin_require_a_choice_even_for_wildcard_and_configured_defaults(): void
