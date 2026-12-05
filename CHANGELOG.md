@@ -199,6 +199,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Global set `get`/`update` and navigation `get`/`update` refused users holding only `configure globals` or `configure navs`, which Statamic's policies admit to every set and navigation. A navigation `get` also accepts `edit {handle} nav`, like `NavPolicy::view`, and such editors are offered `structures:read`.
 - A new user password (`create`, `update`) is checked against the site's `Password::default()` rule, as Statamic's Control Panel does, instead of only a length of 8. Laravel's default rule is still 8 characters.
 - A user may `update` their own profile without `edit users`, as Statamic's `UserPolicy` allows; roles, groups and super stay out of reach, and their own email or password still needs `data.current_password` over HTTP. The token still needs `users:admin`.
+- User `update` with `data.super: false` removes super admin status instead of ignoring it. As in the Control Panel only a super admin may, and never from themselves.
 
 ## [3.7.0] - 2026-11-26
 

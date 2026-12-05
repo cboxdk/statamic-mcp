@@ -325,6 +325,16 @@ trait HandlesUsers
                 return $this->createErrorResponse('Permission denied: Only super admins can grant super admin status', code: ErrorCode::Forbidden)->toArray();
             }
             $user->makeSuper();
+        } elseif (array_key_exists('super', $data) && $data['super'] !== null && (bool) $user->get('super')) {
+            // Removing super, as the Control Panel lets a super admin do for
+            // another user (UsersController::update); never for yourself.
+            if ($isSelf) {
+                return $this->createErrorResponse('You cannot remove your own super admin status. Nothing was saved.', code: ErrorCode::Forbidden, field: 'data.super')->toArray();
+            }
+            if (! $this->isCliContext() && ($caller === null || ! $caller->isSuper())) {
+                return $this->createErrorResponse('Permission denied: Only super admins can remove super admin status', code: ErrorCode::Forbidden)->toArray();
+            }
+            $user->set('super', false);
         }
         $this->persistStatamic(fn () => $user->save(), ['stache']);
         // Clear caches

@@ -153,4 +153,24 @@ class UserPrivilegeBoundaryTest extends TestCase
         $this->assertFalse($theirs['success']);
         $this->assertNull(User::find('other-1')->get('name'));
     }
+
+    public function test_only_a_super_admin_removes_super_and_never_from_themselves(): void
+    {
+        User::make()->id('target-super')->email('target@example.test')->makeSuper()->save();
+
+        $this->actAs(['edit users']);
+        $refused = (new UsersRouter)->execute(['action' => 'update', 'resource_type' => 'user', 'id' => 'target-super', 'data' => ['super' => false]]);
+        $this->assertFalse($refused['success']);
+        $this->assertTrue(User::find('target-super')->isSuper());
+
+        $me = $this->actAs([], super: true);
+        $own = (new UsersRouter)->execute(['action' => 'update', 'resource_type' => 'user', 'id' => (string) $me->id(), 'data' => ['super' => false]]);
+        $this->assertFalse($own['success']);
+        $this->assertTrue(User::find($me->id())->isSuper());
+
+        $removed = (new UsersRouter)->execute(['action' => 'update', 'resource_type' => 'user', 'id' => 'target-super', 'data' => ['super' => false]]);
+        $this->assertTrue($removed['success'], json_encode($removed));
+        $this->assertFalse($removed['data']['user']['super']);
+        $this->assertFalse(User::find('target-super')->isSuper());
+    }
 }
