@@ -1062,9 +1062,15 @@ class EntriesRouter extends BaseRouter
 
                 $fields = $blueprint->fields()->addValues($dataWithSlug);
 
+                // Validate the full values, inherited ones included, as
+                // EntriesController::update does; a required field set on
+                // the origin is satisfied. Only the sent keys are stored.
+                $values = $this->sanitizeStoredFieldDataForValidation($blueprint,
+                    $this->mergeStoredDataForValidation($localization->values()->all(), $dataWithSlug));
+
                 (new ConditionalFieldsValidator)
-                    ->fields($fields)
-                    ->withConditionValues(array_merge($localization->values()->all(), $dataWithSlug))
+                    ->fields($blueprint->fields()->addValues($values))
+                    ->withConditionValues($values)
                     ->withContext([
                         'entry' => $localization,
                         'collection' => $collection,
@@ -1265,7 +1271,10 @@ class EntriesRouter extends BaseRouter
             // throws a TypeError (common with third-party fieldtypes like
             // SEO Pro whose preProcessValidatable can't handle stored data
             // formats), we fall back to validating only the incoming fields.
-            $mergedData = $this->mergeStoredDataForValidation($entry->data()->all(), $data);
+            // A localization's values include what it inherits from its
+            // origin, as in EntriesController::update; merge() below still
+            // stores only the sent keys.
+            $mergedData = $this->mergeStoredDataForValidation($entry->values()->all(), $data);
             $mergedData = $this->sanitizeStoredFieldDataForValidation($blueprint, $mergedData);
 
             // Slug and date are entry properties, not data keys, so the

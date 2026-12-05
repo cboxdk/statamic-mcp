@@ -287,4 +287,41 @@ class EntriesLocalizeTest extends TestCase
         $this->assertSame('Welcome', Entry::find('home')->in('en')->get('intro'));
         $this->assertSame('Welkom', Entry::find('home')->get('intro'));
     }
+
+    public function test_a_required_field_inherited_from_the_origin_satisfies_localize_and_update(): void
+    {
+        Blueprint::make('pages')->setNamespace("collections.{$this->collectionHandle}")->setContents([
+            'fields' => [
+                ['handle' => 'title', 'field' => ['type' => 'text', 'validate' => ['required']]],
+                ['handle' => 'intro', 'field' => ['type' => 'textarea']],
+                ['handle' => 'slug', 'field' => ['type' => 'slug', 'validate' => ['required']]],
+            ],
+        ])->save();
+
+        // Statamic validates the localization's full values, origin included,
+        // and stores only the localized keys.
+        $localized = $this->router->execute([
+            'action' => 'localize', 'collection' => $this->collectionHandle,
+            'id' => 'home', 'site' => 'en', 'data' => ['intro' => 'Welcome'],
+        ]);
+        $this->assertTrue($localized['success'], json_encode($localized));
+
+        $updated = $this->router->execute([
+            'action' => 'update', 'collection' => $this->collectionHandle,
+            'id' => 'home', 'site' => 'en', 'data' => ['intro' => 'Welcome back'],
+        ]);
+        $this->assertTrue($updated['success'], json_encode($updated));
+
+        $stored = Entry::find('home')->in('en')->data()->all();
+        $this->assertSame('Welcome back', $stored['intro']);
+        $this->assertArrayNotHasKey('title', $stored);
+        $this->assertSame('Thuis', Entry::find('home')->in('en')->value('title'));
+
+        // A required field still cannot be cleared.
+        $cleared = $this->router->execute([
+            'action' => 'update', 'collection' => $this->collectionHandle,
+            'id' => 'home', 'site' => 'en', 'data' => ['title' => ''],
+        ]);
+        $this->assertFalse($cleared['success'], json_encode($cleared));
+    }
 }
