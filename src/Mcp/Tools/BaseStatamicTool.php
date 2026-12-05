@@ -14,6 +14,7 @@ use Cboxdk\StatamicMcp\Mcp\Exceptions\ToolFailure;
 use Cboxdk\StatamicMcp\Mcp\Support\StacheRepair;
 use Cboxdk\StatamicMcp\Mcp\Support\ToolLogger;
 use Cboxdk\StatamicMcp\Mcp\Tools\Concerns\ClearsCaches;
+use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Cboxdk\StatamicMcp\Support\InputBudget;
 use Cboxdk\StatamicMcp\Support\McpConfig;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -395,7 +396,7 @@ abstract class BaseStatamicTool extends Tool
                 // throwing, so the audit status has to come from the envelope. A
                 // save rejected on "The Entry field must be an array" used to be
                 // logged as success, with the refusal only in response_summary.
-                $status = ($standardized['success'] ?? true) === false ? 'error' : 'success';
+                $status = (($standardized['success'] ?? true) === false ? AuditStatus::Error : AuditStatus::Success)->value;
 
                 ToolLogger::logToolCall(
                     $toolName, $arguments, $status, $duration * 1000,
@@ -415,7 +416,7 @@ abstract class BaseStatamicTool extends Tool
             return $standardized;
         } catch (\Throwable $e) {
             $duration = (hrtime(true) - $startTime) / 1_000_000_000;
-            $status = ($e instanceof \InvalidArgumentException) ? 'validation_error' : 'error';
+            $status = (($e instanceof \InvalidArgumentException) ? AuditStatus::ValidationError : AuditStatus::Error)->value;
 
             try {
                 ToolLogger::logToolCall(
