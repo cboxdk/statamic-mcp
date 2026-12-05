@@ -224,11 +224,11 @@ contain other client configuration secrets; keep them out of version control.
   connect the client again and approve fresh v4 consent. `mcp:doctor` reports how many
   remain. Personal tokens are unaffected. Authorization responses include
   `iss`, matching discovery's `issuer`.
-- HTTP 401 challenges include initial or action-specific scopes. HTTP 403
+- HTTP 401 challenges include every grantable scope. HTTP 403
   `insufficient_scope` includes all required scopes in `WWW-Authenticate`, before
   execution (including every call in `execute_tools`). Reauthorize with those scopes
-  and retry only after consent. Protected-resource discovery lists minimal initial
-  read scopes; authorization-server discovery lists the available scopes. A resource
+  and retry only after consent. Protected-resource discovery lists every grantable
+  scope (not `*`); consent preselects only `oauth.default_scopes`. A resource
   policy or Statamic permission refusal is not fixed by requesting more token scopes.
 - Dynamic client registration accepts `application_type: "web"` or `"native"`.
   Both use the same safe redirect validation; this does not enable OIDC or bypass PKCE.

@@ -25,18 +25,25 @@ class DiscoveryEndpointTest extends TestCase
         $this->assertSame(['header'], $data['bearer_methods_supported']);
     }
 
-    public function test_protected_resource_advertises_only_initial_read_scopes(): void
+    public function test_protected_resource_advertises_every_grantable_scope_but_full_access(): void
     {
-        $response = $this->getJson('/.well-known/oauth-protected-resource');
+        // Clients request what this names (MCP scope selection), and consent
+        // only offers what was requested, so naming two read scopes left no
+        // way to grant write access from a client such as Amp.
+        $scopes = $this->getJson('/.well-known/oauth-protected-resource')->assertOk()->json('scopes_supported');
 
-        $response->assertOk();
+        foreach (['blueprints:read', 'entries:read', 'entries:write', 'entries:publish', 'entries:delete', 'structures:admin', 'users:admin'] as $scope) {
+            $this->assertContains($scope, $scopes);
+        }
+        $this->assertNotContains('*', $scopes);
+        $this->assertNotContains('content:read', $scopes);
+        $this->assertNotContains('structures:write', $scopes);
 
-        $data = $response->json();
-        $scopes = $data['scopes_supported'];
-
-        $this->assertSame(['blueprints:read', 'entries:read'], $scopes);
         config(['statamic.mcp.tools.entries.enabled' => false]);
-        $this->assertSame(['blueprints:read'], $this->getJson('/.well-known/oauth-protected-resource')->json('scopes_supported'));
+        $scopes = $this->getJson('/.well-known/oauth-protected-resource')->json('scopes_supported');
+        $this->assertNotContains('entries:read', $scopes);
+        $this->assertNotContains('entries:write', $scopes);
+        $this->assertContains('blueprints:read', $scopes);
     }
 
     public function test_authorization_server_returns_correct_structure(): void

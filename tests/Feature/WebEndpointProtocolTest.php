@@ -9,6 +9,7 @@ use Cboxdk\StatamicMcp\Auth\ScopeAvailability;
 use Cboxdk\StatamicMcp\Auth\TokenScope;
 use Cboxdk\StatamicMcp\Auth\TokenService;
 use Cboxdk\StatamicMcp\Mcp\Tools\Routers\StructuresRouter;
+use Cboxdk\StatamicMcp\OAuth\ScopeChallenge;
 use Cboxdk\StatamicMcp\ServiceProvider;
 use Cboxdk\StatamicMcp\Testing\FakeLifecycleObserver;
 use Cboxdk\StatamicMcp\Tests\TestCase;
@@ -148,11 +149,12 @@ class WebEndpointProtocolTest extends TestCase
             }
         }
         $this->assertCount(1, array_unique($challenges));
-        // Unauthenticated, the challenge names the initial scopes: working out
+        // Unauthenticated, the challenge names every grantable scope: working out
         // a call's own scopes decodes the body and walks every router, work an
         // anonymous caller must not be able to cause. The exact scope comes
         // with the 403 step-up once the client has a token.
-        $this->assertStringContainsString('scope="blueprints:read entries:read"', $challenges[0]);
+        $this->assertStringContainsString('scope="' . implode(' ', ScopeChallenge::initialScopes()) . '"', $challenges[0]);
+        $this->assertStringContainsString(' entries:write ', $challenges[0]);
     }
 
     public function test_the_rate_limit_counts_each_call_of_an_execute_tools_batch(): void
