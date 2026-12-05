@@ -135,7 +135,7 @@ final class Approvals
     private function approverKeys(string $actorId): array
     {
         return array_map(
-            fn (string $key): string => hash_hmac('sha256', 'statamic-mcp.approver:' . $actorId, $key),
+            fn (string $key): string => Operation::actorTag($actorId, $key),
             array_values($this->encrypter->getAllKeys()) ?: [$this->encrypter->getKey()],
         );
     }

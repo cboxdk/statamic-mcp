@@ -559,7 +559,9 @@ Do not use it on NFS or mix old/new workers during an upgrade.
 
 `operations.max_records` defaults to 256. Each serialized record is limited to
 3,000,000 bytes; the file backend may also retain one temporary recovery candidate
-per slot. Admission fails when full. `operations.retry_seconds` defaults to 3600
+per slot. One actor may hold at most an eighth of `max_records` (at least one) in
+live records; past that only that actor gets `OPERATION_LIMIT`. When the store is
+full, expired records are pruned before admission fails. `operations.retry_seconds` defaults to 3600
 and supports 60–86400 seconds. Retry an executed operation using its existing
 prepared handle. Never prepare a replacement merely because a response was lost.
 

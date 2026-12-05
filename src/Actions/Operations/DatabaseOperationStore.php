@@ -11,11 +11,15 @@ use Illuminate\Database\UniqueConstraintViolationException;
 /** Shared SQL storage; transitions use one compare-and-set statement. */
 final class DatabaseOperationStore implements OperationStore
 {
+    /** Live records one actor may hold: an eighth of the store, at least one. */
+    private readonly int $maxPerActor;
+
     public function __construct(private readonly Connection $connection, private readonly int $maxRecords = 256)
     {
         if ($maxRecords < 1) {
             throw new \InvalidArgumentException('Operation capacity must be positive.');
         }
+        $this->maxPerActor = max(1, intdiv($maxRecords, 8));
     }
 
     public function create(Operation $operation): bool
@@ -31,13 +35,32 @@ final class DatabaseOperationStore implements OperationStore
         if ($this->connection->table('mcp_operations')->useWritePdo()->where('id', $operation->id)->exists()) {
             return false;
         }
+        $created = $this->reserve($operation);
+        // Expired records still hold slots until pruned; free them and try once more.
+        if ($created === null && $this->pruneCommitted(1000) > 0) {
+            $created = $this->reserve($operation);
+        }
+        if ($created === null) {
+            throw new \RuntimeException('Operation storage is full or capacity metadata is missing.');
+        }
+
+        return $created;
+    }
+
+    /** Null when the store is full. */
+    private function reserve(Operation $operation): ?bool
+    {
         try {
-            return $this->connection->transaction(function () use ($operation): bool {
-                // The first statement is a write, also serializing SQLite reservations.
+            return $this->connection->transaction(function () use ($operation): ?bool {
+                // The first statement is a write, also serializing SQLite reservations
+                // and the per-actor count below.
                 $reserved = $this->connection->table('mcp_operation_capacity')->where('id', 1)
                     ->where('record_count', '<', $this->maxRecords)->increment('record_count');
+                if ($operation->approver !== null && $this->liveRecordsOf($operation->approver) >= $this->maxPerActor) {
+                    throw new OperationLimitReached('This caller has too many pending operations. Let some expire or finish before starting more.');
+                }
                 if ($reserved !== 1) {
-                    throw new \RuntimeException('Operation storage is full or capacity metadata is missing.');
+                    return null;
                 }
 
                 return $this->connection->table('mcp_operations')->insert([
@@ -48,6 +71,22 @@ final class DatabaseOperationStore implements OperationStore
         } catch (UniqueConstraintViolationException) {
             return false;
         }
+    }
+
+    /**
+     * The tag sits in the JSON payload as "approver":"<hex>". A quote inside
+     * another JSON string is escaped, so only the real key can match.
+     */
+    private function liveRecordsOf(string $actorTag): int
+    {
+        if (! preg_match('/^[a-f0-9]{64}$/D', $actorTag)) {
+            throw new \InvalidArgumentException('Invalid operation approver.');
+        }
+
+        return $this->connection->table('mcp_operations')->where('payload', 'like', '%"approver":"' . $actorTag . '"%')
+            ->where(fn ($query) => $query->where('expires_at', '>', now()->getTimestamp())
+                ->orWhereIn('state', [OperationState::Executing->value, OperationState::OutcomeUnknown->value]))
+            ->count();
     }
 
     public function find(string $id): ?Operation

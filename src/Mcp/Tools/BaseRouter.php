@@ -11,6 +11,7 @@ use Cboxdk\StatamicMcp\Actions\ExecutionContext;
 use Cboxdk\StatamicMcp\Actions\LifecycleEvents;
 use Cboxdk\StatamicMcp\Actions\Operations\IdempotentWrite;
 use Cboxdk\StatamicMcp\Actions\Operations\OperationIntent;
+use Cboxdk\StatamicMcp\Actions\Operations\OperationLimitReached;
 use Cboxdk\StatamicMcp\Actions\SchemaValidator;
 use Cboxdk\StatamicMcp\Actions\Transport\ContextFactory;
 use Cboxdk\StatamicMcp\Approvals\Approvals;
@@ -789,8 +790,12 @@ abstract class BaseRouter extends BaseStatamicTool
         $intent = IdempotentWrite::intent($key, $actor, $grant, $this->getDomain(), $action, $this->actionEffect($action),
             $this->resolveSiteHandle($arguments), $profile, $this->isCliContext() ? 'stdio' : 'http', $this->boundInput($arguments),
             app(IntegrationRegistry::class)->binding(static::class, $action), app(IntegrationRegistry::class)->version(static::class));
-        $outcome = app(IdempotentWrite::class)
-            ->run($intent, fn (): array => $this->observedAction($action, $intent->operationId, $arguments), fn (): ?string => $this->writeEffectsSoFar());
+        try {
+            $outcome = app(IdempotentWrite::class)
+                ->run($intent, fn (): array => $this->observedAction($action, $intent->operationId, $arguments), fn (): ?string => $this->writeEffectsSoFar());
+        } catch (OperationLimitReached) {
+            return $this->operationLimitResponse();
+        }
 
         return match ($outcome['status']) {
             'executed' => $outcome['result'],
@@ -804,6 +809,13 @@ abstract class BaseRouter extends BaseStatamicTool
             'unknown' => $this->createErrorResponse('A call with this idempotency_key started and has not finished, or stopped without reporting. It will not run again. Read the record to see whether the change landed.',
                 ['code' => 'OUTCOME_UNKNOWN', 'current_version' => $this->currentResourceVersion($arguments)])->toArray(),
         };
+    }
+
+    /** @return array<string, mixed> */
+    private function operationLimitResponse(): array
+    {
+        return $this->createErrorResponse('You have too many approvals or keyed writes still open. Nothing was saved. Wait for some to be decided or to expire, then try again.',
+            code: ErrorCode::OperationLimit)->toArray();
     }
 
     /** Gated actions need approval over HTTP; the local stdio operator is the person. */
@@ -856,7 +868,11 @@ abstract class BaseRouter extends BaseStatamicTool
                 'arguments' => self::withoutSecrets($this->boundInput($arguments)),
                 'expected_version' => $this->currentResourceVersion($arguments),
             ];
-            $operation = $approvals->request($intent, $preview);
+            try {
+                $operation = $approvals->request($intent, $preview);
+            } catch (OperationLimitReached) {
+                return $this->operationLimitResponse();
+            }
 
             return $this->createErrorResponse(
                 'This action needs a person\'s approval. Ask them to approve it in the Control Panel, then repeat the same call with approval_id. Nothing was saved.',

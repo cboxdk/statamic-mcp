@@ -74,6 +74,9 @@ return [
     |
     */
     'operations' => [
+        // Store-wide capacity for approvals and idempotent writes. One actor
+        // may hold an eighth of it (at least one) in live records; when the
+        // store is full, expired records are pruned before refusing.
         'max_records' => 256,
         'retry_seconds' => 3600,
         // Shared deployments must select DatabaseOperationStore.

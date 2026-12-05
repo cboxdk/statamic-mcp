@@ -25,4 +25,5 @@ enum ErrorCode: string
     case IdempotencyKeyReused = 'IDEMPOTENCY_KEY_REUSED';
     case IdempotencyKeySpent = 'IDEMPOTENCY_KEY_SPENT';
     case IdempotencyKeyExpired = 'IDEMPOTENCY_KEY_EXPIRED';
+    case OperationLimit = 'OPERATION_LIMIT';
 }

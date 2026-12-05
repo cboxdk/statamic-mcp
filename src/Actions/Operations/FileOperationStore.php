@@ -9,11 +9,15 @@ use Cboxdk\StatamicMcp\Actions\Contracts\OperationStore;
 /** Single-node durable store. The lock is held across the atomic rename. */
 final class FileOperationStore implements OperationStore
 {
+    /** Live records one actor may hold: an eighth of the store, at least one. */
+    private readonly int $maxPerActor;
+
     public function __construct(private readonly string $directory, private readonly int $maxRecords = 256)
     {
         if ($maxRecords < 1) {
             throw new \InvalidArgumentException('Operation capacity must be positive.');
         }
+        $this->maxPerActor = max(1, intdiv($maxRecords, 8));
     }
 
     public function create(Operation $operation): bool
@@ -27,6 +31,15 @@ final class FileOperationStore implements OperationStore
                 return false;
             }
             $count = $this->countRecords();
+            // Below the per-actor cap in total, nobody can be over it: skip the scan.
+            if ($operation->approver !== null && $count >= $this->maxPerActor
+                && $this->liveRecordsOf($operation->approver) >= $this->maxPerActor) {
+                throw new OperationLimitReached('This caller has too many pending operations. Let some expire or finish before starting more.');
+            }
+            if ($count >= $this->maxRecords) {
+                // Expired records still hold slots until pruned; free them first.
+                $count -= $this->pruneLocked(1000);
+            }
             if ($count >= $this->maxRecords) {
                 throw new \RuntimeException('Operation storage is full. Prune expired operations or reconcile unknown outcomes.');
             }
@@ -80,35 +93,39 @@ final class FileOperationStore implements OperationStore
             throw new \InvalidArgumentException('Prune batch must contain 1–1000 records.');
         }
 
-        return $this->locked(str_repeat('0', 64), function () use ($limit): int {
-            $count = $this->countRecords();
-            $deleted = 0;
-            foreach ($this->recordPaths() as $path) {
-                $record = $this->read($path);
-                if ($record === null || $record->expiresAt > now()->getTimestamp()
-                    || in_array($record->state, [OperationState::Executing, OperationState::OutcomeUnknown], true)) {
-                    continue;
-                }
-                if (! unlink($path)) {
-                    throw new \RuntimeException('Cannot prune operation record.');
-                }
-                if (is_file($path . '.tmp') && ! unlink($path . '.tmp')) {
-                    throw new \RuntimeException('Cannot prune operation temporary file.');
-                }
-                $deleted++;
-                if ($deleted >= $limit) {
-                    break;
-                }
-            }
-            $this->syncDirectory();
-            // Lower the reservation only after deletion is durable.
-            if ($count < $deleted) {
-                throw new \RuntimeException('Operation capacity metadata is corrupt.');
-            }
-            $this->writeCount($count - $deleted);
+        return $this->locked(str_repeat('0', 64), fn (): int => $this->pruneLocked($limit));
+    }
 
-            return $deleted;
-        });
+    /** Callers hold the store lock. */
+    private function pruneLocked(int $limit): int
+    {
+        $count = $this->countRecords();
+        $deleted = 0;
+        foreach ($this->recordPaths() as $path) {
+            $record = $this->read($path);
+            if ($record === null || $record->expiresAt > now()->getTimestamp()
+                || in_array($record->state, [OperationState::Executing, OperationState::OutcomeUnknown], true)) {
+                continue;
+            }
+            if (! unlink($path)) {
+                throw new \RuntimeException('Cannot prune operation record.');
+            }
+            if (is_file($path . '.tmp') && ! unlink($path . '.tmp')) {
+                throw new \RuntimeException('Cannot prune operation temporary file.');
+            }
+            $deleted++;
+            if ($deleted >= $limit) {
+                break;
+            }
+        }
+        $this->syncDirectory();
+        // Lower the reservation only after deletion is durable.
+        if ($count < $deleted) {
+            throw new \RuntimeException('Operation capacity metadata is corrupt.');
+        }
+        $this->writeCount($count - $deleted);
+
+        return $deleted;
     }
 
     public function awaitingApproval(int $limit = 100): array
@@ -142,6 +159,20 @@ final class FileOperationStore implements OperationStore
 
             return $count;
         });
+    }
+
+    /** Callers hold the store lock. */
+    private function liveRecordsOf(string $actorTag): int
+    {
+        $live = 0;
+        foreach ($this->recordPaths() as $path) {
+            $record = $this->read($path);
+            if ($record !== null && $record->approver === $actorTag && $record->isLive(now()->getTimestamp())) {
+                $live++;
+            }
+        }
+
+        return $live;
     }
 
     /** @return \Generator<int, string> */

@@ -104,3 +104,16 @@ it('spends a key whose write saved nothing', function () {
     expect($failed['success'])->toBeFalse()
         ->and($retry['data']['code'])->toBe('IDEMPOTENCY_KEY_SPENT');
 });
+
+it('answers OPERATION_LIMIT once this caller holds its share of the operation store', function () {
+    // Eight slots: one live record per actor.
+    config(['statamic.mcp.operations.max_records' => 8]);
+
+    $first = ik(['idempotency_key' => 'limit-0001', 'data' => ['title' => 'First']]);
+    $second = ik(['idempotency_key' => 'limit-0002', 'data' => ['title' => 'Second']]);
+
+    expect($first['success'])->toBeTrue(json_encode($first))
+        ->and($second['success'])->toBeFalse()
+        ->and($second['error']['code'] ?? $second['data']['code'] ?? null)->toBe('OPERATION_LIMIT')
+        ->and(Entry::find('ik-entry')->get('title'))->toBe('First');
+});

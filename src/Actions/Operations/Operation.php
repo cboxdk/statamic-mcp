@@ -17,8 +17,10 @@ final readonly class Operation
         public ?string $encryptedReconciliation = null,
         // What a person is asked to approve. Immutable, like the intent.
         public ?string $encryptedPreview = null,
-        // Keyed hash of the actor an approval waits for, so a listing can skip
-        // other people's approvals without decrypting them. Immutable.
+        // Keyed hash of the actor the record belongs to (actorTag()): the
+        // person an approval waits for, or the caller of a keyed write. A
+        // listing skips other people's approvals without decrypting them, and
+        // the store caps each actor's live records with it. Immutable.
         public ?string $approver = null,
     ) {
         if (! preg_match('/^[a-f0-9]{64}$/D', $id) || ! preg_match('/^[a-f0-9]{64}$/D', $bindingDigest)
@@ -41,6 +43,18 @@ final readonly class Operation
         if ($encryptedResult !== null && $state !== OperationState::Succeeded) {
             throw new \InvalidArgumentException('Only completed operations may contain a result.');
         }
+    }
+
+    /** The keyed actor hash stored in $approver, under one application key. */
+    public static function actorTag(string $actorId, string $key): string
+    {
+        return hash_hmac('sha256', 'statamic-mcp.approver:' . $actorId, $key);
+    }
+
+    /** Still holding its slot: not expired, or retained for reconciliation. */
+    public function isLive(int $now): bool
+    {
+        return $this->expiresAt > $now || in_array($this->state, [OperationState::Executing, OperationState::OutcomeUnknown], true);
     }
 
     public function transition(OperationState $next, ?string $encryptedResult = null, ?string $encryptedReconciliation = null, ?int $retainUntil = null): self
