@@ -117,3 +117,17 @@ it('never lets one localization\'s version authorize a write to another', functi
         ->and(Entry::find('ts-en')->get('title'))->toBe('Home edited')
         ->and(Entry::find('ts-nl')->get('title'))->toBe('Thuis');
 });
+
+it('generates a create slug from the title in the site\'s language', function () {
+    Site::setSites([
+        'nl' => ['name' => 'Nederlands', 'locale' => 'nl_NL', 'url' => '/'],
+        'en' => ['name' => 'English', 'locale' => 'en_US', 'url' => '/en/'],
+        'de' => ['name' => 'Deutsch', 'locale' => 'de_DE', 'url' => '/de/'],
+    ]);
+    Collection::find('ts_pages')->sites(['nl', 'en', 'de'])->save();
+
+    $created = ts(['action' => 'create', 'site' => 'de', 'data' => ['title' => 'Über uns']]);
+
+    expect($created['success'])->toBeTrue(json_encode($created))
+        ->and($created['data']['entry']['slug'])->toBe('ueber-uns');
+});

@@ -688,7 +688,7 @@ class EntriesRouter extends BaseRouter
             $entry->slug($requestedSlug);
         } elseif (! $entry->slug() && isset($data['title'])) {
             $titleValue = $data['title'];
-            $entry->slug(Str::slug(is_string($titleValue) ? $titleValue : ''));
+            $entry->slug(Str::slug(is_string($titleValue) ? $titleValue : '', '-', $entry->site()->lang()));
         }
         // Extract published — it's a first-class entry property, not a data field
         if (array_key_exists('published', $data)) {
