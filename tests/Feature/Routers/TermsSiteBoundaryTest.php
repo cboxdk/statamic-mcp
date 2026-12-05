@@ -72,3 +72,30 @@ it('still lets the local operator reach every site', function () {
 
     expect(termsIn('get', 'de')['success'])->toBeTrue();
 });
+
+it('creates the term in the requested site and seeds the default site like the Control Panel', function () {
+    Role::make()->handle('site_tags_de_editor')->permissions([
+        'access cp', 'access de site', 'view site_tags terms', 'create site_tags terms',
+    ])->save();
+    $user = User::make()->id('site-tags-de-editor')->email('site-tags-de@example.test')->assignRole('site_tags_de_editor');
+    $user->save();
+    $this->actingAs($user);
+
+    $result = termsIn('create', 'de');
+
+    expect($result['success'])->toBeTrue()
+        ->and($result['data']['term']['site'])->toBe('de');
+    $stored = Term::find('site_tags::new-de')->term();
+    expect($stored->dataForLocale('de')->get('title'))->toBe('New')
+        ->and($stored->dataForLocale('en')->get('title'))->toBe('New');
+});
+
+it('refuses to create a term in a site the taxonomy is not in', function () {
+    config(['statamic.mcp.security.force_web_mode' => false]);
+    Taxonomy::find('site_tags')->sites(['en'])->save();
+
+    $result = termsIn('create', 'de');
+
+    expect($result['success'])->toBeFalse()
+        ->and(Term::query()->where('taxonomy', 'site_tags')->where('slug', 'new-de')->count())->toBe(0);
+});

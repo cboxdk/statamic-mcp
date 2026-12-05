@@ -414,8 +414,15 @@ class TermsRouter extends BaseRouter
         $site = $this->resolveSiteHandle($arguments);
         /** @var array<string, mixed> $data */
         $data = is_array($arguments['data'] ?? []) ? ($arguments['data'] ?? []) : [];
+        // Statamic's TermPolicy::create refuses a site the taxonomy is not in.
+        if (! $taxonomy->sites()->contains($site)) {
+            return $this->createErrorResponse("Taxonomy {$taxonomy->handle()} is not available in site: {$site}", code: ErrorCode::NotFound, field: 'site')->toArray();
+        }
+        // Like TermsController::store: the values belong to the requested
+        // site's localization, which the stored term writes into its file.
         $term = Term::make()
-            ->taxonomy($taxonomy);
+            ->taxonomy($taxonomy)
+            ->in($site);
         // Set slug if provided, otherwise generate from title
         if (! empty($arguments['slug'])) {
             $requestedSlug = $arguments['slug'];
@@ -438,10 +445,10 @@ class TermsRouter extends BaseRouter
                 return $this->createErrorResponse('Slug validation failed: ' . implode(', ', $flatErrors))->toArray();
             }
 
-            $term->slug($requestedSlug);
+            $term->term()->slug($requestedSlug);
         } elseif (! $term->slug() && isset($data['title'])) {
             $titleValue = $data['title'];
-            $term->slug(Str::slug(is_string($titleValue) ? $titleValue : ''));
+            $term->term()->slug(Str::slug(is_string($titleValue) ? $titleValue : ''));
         }
         // Get blueprint and validate field data
         $blueprint = $term->blueprint();
@@ -490,6 +497,12 @@ class TermsRouter extends BaseRouter
             }
         } else {
             $term->data($data);
+        }
+        // The default site's localization has to exist, so a term created in
+        // another site gets the same values there, as the Control Panel does.
+        $defaultSite = $taxonomy->sites()->first();
+        if ($site !== $defaultSite) {
+            $term->term()->in($defaultSite)->data($term->data()->all());
         }
         $this->persistStatamic(fn () => $term->save());
         // Clear relevant caches

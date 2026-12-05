@@ -96,6 +96,9 @@ English and Danish interface translations do not change protocol identifiers.
   arbitrary query expressions and denied fields are refused. Keep it unchanged
   between cursor pages. `cross_reference` refuses more than 5,000 readable entries
   and terms rather than presenting incomplete orphan results.
+- Term `create` with a non-default `site` now writes that site's localization (v3.7
+  wrote the default site) and seeds the default site with the same values, like the
+  Control Panel. A `site` the taxonomy is not in is refused.
 - New [resource catalogs, templates and completions](docs/tools/overview.md#resources)
   expose authorized records. A link returned by a write does not grant read access.
   Blueprint resources still have an independent enable switch; other resources
