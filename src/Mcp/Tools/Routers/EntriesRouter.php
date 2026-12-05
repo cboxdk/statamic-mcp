@@ -1033,6 +1033,10 @@ class EntriesRouter extends BaseRouter
         if (! $blueprint) {
             return $this->createErrorResponse('Cannot localize entry: Blueprint not found. A blueprint is required for data validation.', code: ErrorCode::NotFound)->toArray();
         }
+        // The localization inherits the origin's author, as with the CP's localize action.
+        if ($this->authorLockedUser($localization->collection(), $blueprint) !== null) {
+            unset($data['author']);
+        }
         // An empty localization inherits everything from the origin, which
         // is the normal starting point for a translator.
         if ($data !== []) {

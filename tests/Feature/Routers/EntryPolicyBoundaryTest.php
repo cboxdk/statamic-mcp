@@ -198,6 +198,46 @@ class EntryPolicyBoundaryTest extends TestCase
         $this->assertSame($other->id(), Entry::find($entryId)->get('author'));
     }
 
+    public function test_localize_keeps_the_origins_author_without_the_other_authors_permission(): void
+    {
+        config(['statamic.system.multisite' => true]);
+        Site::setSites([
+            'en' => ['name' => 'English', 'locale' => 'en_US', 'url' => '/'],
+            'de' => ['name' => 'Deutsch', 'locale' => 'de_DE', 'url' => '/de/'],
+        ]);
+        $handle = 'loc-' . bin2hex(random_bytes(4));
+        Collection::make($handle)->title('Pages')->sites(['en', 'de'])->save();
+        Blueprint::make('page')->setNamespace("collections.{$handle}")->setContents([
+            'fields' => [
+                ['handle' => 'title', 'field' => ['type' => 'text']],
+                ['handle' => 'author', 'field' => ['type' => 'users', 'max_items' => 1]],
+            ],
+        ])->save();
+
+        $other = User::make()->id('other-' . bin2hex(random_bytes(4)))->email(bin2hex(random_bytes(4)) . '@example.test');
+        $other->save();
+        $caller = $this->actAs(['access en site', 'access de site', "create {$handle} entries", "edit {$handle} entries"]);
+
+        $originId = 'origin-' . bin2hex(random_bytes(4));
+        Entry::make()->id($originId)->collection($handle)->locale('en')->slug($originId)
+            ->data(['title' => 'Page', 'author' => $caller->id()])->save();
+
+        $result = $this->router->execute([
+            'action' => 'localize',
+            'collection' => $handle,
+            'id' => $originId,
+            'site' => 'de',
+            'data' => ['title' => 'Seite', 'author' => $other->id()],
+        ]);
+
+        $this->assertTrue($result['success'], json_encode($result));
+        $localization = Entry::find($originId)->in('de');
+        $this->assertNotNull($localization);
+        $this->assertSame('Seite', $localization->get('title'));
+        $this->assertNull($localization->get('author'));
+        $this->assertSame($caller->id(), $localization->value('author'));
+    }
+
     public function test_super_admin_may_update_any_entry(): void
     {
         $owner = User::make()->id('owner-' . bin2hex(random_bytes(4)))->email(bin2hex(random_bytes(4)) . '@example.test');
