@@ -11,6 +11,7 @@ use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Cboxdk\StatamicMcp\Tests\Concerns\CreatesAuthenticatedUser;
 use Cboxdk\StatamicMcp\Tests\Fixtures\ExtraTools\SystemScopedExtraRouter;
 use Cboxdk\StatamicMcp\Tests\TestCase;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia;
 use Statamic\Facades\Role;
 use Statamic\Facades\User;
@@ -24,6 +25,17 @@ class AdminDashboardTest extends TestCase
         $this->actingAsAdmin()
             ->get(cp_route('statamic-mcp.admin'))
             ->assertOk();
+    }
+
+    public function test_cp_routes_exist_only_under_the_mcp_prefix(): void
+    {
+        // Statamic registers an addon's routes/cp.php by convention; the
+        // package registers it itself under mcp/, so it must not exist twice.
+        $this->assertTrue(Route::has('statamic.cp.statamic-mcp.admin'));
+        $this->assertFalse(Route::has('statamic.cp.admin'));
+        $this->assertFalse(Route::has('statamic.cp.tokens.store'));
+
+        $this->actingAsAdmin()->get(cp_route('index') . '/admin')->assertNotFound();
     }
 
     public function test_numbers_from_a_published_config_may_be_strings(): void

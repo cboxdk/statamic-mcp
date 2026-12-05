@@ -71,6 +71,14 @@ class ServiceProvider extends AddonServiceProvider
         'publicDirectory' => 'resources/dist',
     ];
 
+    /**
+     * registerDashboardRoutes() mounts routes/cp.php under mcp/ and only when
+     * the dashboard is enabled. Without this, Statamic would also register
+     * that file by convention, unprefixed and regardless of the setting. An
+     * empty path is the parent's typed way of saying "none".
+     */
+    protected $routes = ['cp' => ''];
+
     public function bootAddon(): void
     {
         // Register views for OAuth consent screen
