@@ -34,8 +34,10 @@ form in the Control Panel. See [Forms](docs/tools/forms.md) for actions and inpu
 4. `php artisan mcp:statamic:install --upgrade` keeps your config, asks for the
    stdio profile (`read_only`, `editor` or `operator`), runs the package migrations
    for database stores and shows the token plan below. When the HTTP endpoint is
-   enabled it also asks for the HTTP profile (`--http-profile=` without a prompt);
-   without one, every HTTP call is refused. `editor` only creates and edits
+   enabled it also asks for the HTTP profile; without one, every HTTP call is
+   refused. With `--no-interaction`, pass `--profile=` (unless
+   `STATAMIC_MCP_STDIO_PROFILE` is already set) and, for an enabled HTTP endpoint,
+   `--http-profile=`; the installer stops instead of guessing. `editor` only creates and edits
    unpublished entries; choose `operator` to keep v3's behaviour, where a token with
    `entries:write` could edit live entries. In interactive mode the installer asks
    before migrating project-local client permissions; with `--no-interaction` it only
@@ -118,9 +120,10 @@ request timestamp. File-audit queries read complete records from a snapshot
 without blocking writers; totals still scan the active log (at most its last
 50 MiB), not archived history. See [audit reads](docs/configuration/reference.md#activity-and-audit-reads).
 
-Observer consumers must account for terminal events after response sizing and
-cache work, with `approval.consumed` before `execution.completed`. The v4
-contract adds `approval.expired`, middleware-level `request.rejected`, and bounded
+Lifecycle observers are new in v4; v3.7 dispatched only the `McpTokenSaved` and
+`McpTokenDeleted` events. Observers get terminal events after response sizing and
+cache work, with `approval.consumed` before `execution.completed`, plus
+`approval.expired`, middleware-level `request.rejected`, and bounded
 diagnostic/timing metadata. `response_bytes` measures the encoded envelope, not
 network traffic. See
 [lifecycle events](docs/extending/lifecycle-events.md) before changing consumers.
@@ -133,8 +136,10 @@ and an exact-resource authorization policy. HTTP and stdio both require a curren
 capability grant; configure `statamic.mcp.stdio.token` for integration calls over
 stdio. Built-in stdio behavior is unchanged.
 
-`StatamicMcpServer::registerTool()` and `extra_tools` remain compatibility paths
-for existing routers, but do not confer custom scopes or consent. Moving a router
+`StatamicMcpServer::registerTool()` and `extra_tools` still register routers, but
+a v3 router must first declare its actions in `actions()` (see
+[Custom drivers and tools](#custom-drivers-and-tools)), and these paths do not
+confer custom scopes or consent. Moving a router
 to the integration API requires fresh consent. Contract or version changes also
 require re-authorization rather than expanding an existing token. See
 [extending tools](docs/extending/tools.md) for the migration and deferred cache effects.
@@ -153,6 +158,13 @@ permissions, sites and resource policies. Missing indexes are not created by rea
 `reindex` requires a super user and approval by default. Domains with denied fields
 are omitted from search to prevent revealing protected values through hit presence.
 
+`clear_stache_after_write` (`STATAMIC_MCP_CLEAR_STACHE_AFTER_WRITE`) is replaced by
+`cache.stache_after_write` (`STATAMIC_MCP_STACHE_AFTER_WRITE`): `repair` (default)
+updates only the indexes a write affects, `clear` clears the whole Stache as v3 did,
+`none` leaves it alone. A config that still sets only the old switch keeps working,
+but `true` now means `repair`; set `stache_after_write` to `clear` for v3's full
+clear. `false` still means none.
+
 `cache.static_after_write` accepts `full`, `statamic` or `refresh`. Leaving it unset
 preserves `clear_static_after_write`. `refresh` needs an asynchronous Statamic warm
 queue and worker: it clears first, then queues previously cached pages. Explicit
@@ -165,7 +177,7 @@ See [search and cache](docs/tools/search-and-cache.md) before changing these set
 |---|---|
 | `*` (full access) | Refused by v4. Revoked; the owner creates a new token or authorizes the client again |
 | `structures:write`, `blueprints:write`, `users:write`, `system:write` | Replaced by `{domain}:admin` and grant nothing. A personal token keeps its other scopes and loses these; an OAuth grant, or a token with nothing else, is revoked |
-| `entries:write`, `terms:write`, `assets:write` | Still edit. Publishing and deleting need `entries:publish`, `entries:delete`, `terms:delete`, `assets:delete`. Kept as is; add the scopes in Tools → MCP where they belong |
+| `entries:write`, `terms:write`, `assets:write` | Still edit. Publishing and deleting need `entries:publish`, `entries:delete`, `terms:delete`, `assets:delete`. Kept as is; add the scopes in Tools → MCP where they belong. Without `entries:publish`, entry `create` and `localize` save a draft (`published: false` in the response) |
 | `content:read`, `content:write` | Never granted anything and are retired. A personal token loses them (revoked if nothing else is left); OAuth grants issued by v3 are revoked anyway (see Clients) |
 | Read scopes | Unchanged |
 
@@ -277,7 +289,8 @@ contain other client configuration secrets; keep them out of version control.
   | assets | `filters.folder` | `folder` |
   | structures | `config` on `configure` | `data` on `update` |
   | assets, structures, users | `data.handle` on create | `handle` (`container` for assets); `data.handle` may only repeat it |
-  | system | `resource_type` | – (system has no resource types) |
+  | entries, terms, globals, blueprints, content-facade, system | `resource_type` | – (refused; these tools have no resource types) |
+  | forms | `handle` | `form`, required on `create` too (no longer derived from the title) |
 
   `filters` is gone from users, structures and content-facade, where nothing
   read it.
@@ -344,6 +357,12 @@ contain other client configuration secrets; keep them out of version control.
   `DurableAuditStore`. `mcp:doctor` reports the last two.
 - `AuditStore::query()` gained an `?string $actor` filter (`user:{id}` or
   `cli`); a custom audit store must accept and apply it.
+- A v3 router declared its actions in `protected function getActions(): array`.
+  Replace it with `protected function actions(): array` returning
+  `RouterAction::read|edit|publish|delete|admin(...)` declarations; the effect, not the
+  action name, now decides scopes, write mode and approvals. A router still shaped
+  for v3 is refused with this explanation when it is registered. See
+  [extending tools](docs/extending/tools.md).
 - A tool from another package in a domain with no scope of its own is refused
   for every token. Make it a registered action with its own scope.
 
