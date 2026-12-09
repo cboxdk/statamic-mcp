@@ -79,7 +79,7 @@ another actor. The admin log still requires `view mcp audit log`. OAuth consent
 uses the native CP and shared scope descriptions; admin, delete and integration
 scopes are not preselected; only the configured default read scopes are. Select
 any write scope a client asks for when reconnecting it.
-English and Danish interface translations do not change protocol identifiers.
+Protocol identifiers stay the same across interface languages.
 
 ## Content models and reads
 

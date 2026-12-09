@@ -10,6 +10,7 @@ use Cboxdk\StatamicMcp\Storage\Audit\AuditStatus;
 use Cboxdk\StatamicMcp\Tests\Concerns\CreatesAuthenticatedUser;
 use Cboxdk\StatamicMcp\Tests\TestCase;
 use Illuminate\Support\Arr;
+use PHPUnit\Framework\Attributes\TestWith;
 use Statamic\Extensions\Translation\Translator;
 use Statamic\Facades\Permission;
 
@@ -17,22 +18,24 @@ class ControlPanelTranslationsTest extends TestCase
 {
     use CreatesAuthenticatedUser;
 
-    public function test_english_and_danish_catalogs_have_identical_keys_and_placeholders(): void
+    #[TestWith(['da'])]
+    #[TestWith(['fr'])]
+    public function test_catalogs_match_english_keys_and_placeholders(string $locale): void
     {
         $english = $this->catalog('en');
-        $danish = $this->catalog('da');
+        $catalog = $this->catalog($locale);
 
         $this->assertNotEmpty($english);
-        $this->assertSame(array_keys($english), array_keys($danish));
+        $this->assertSame(array_keys($english), array_keys($catalog));
 
         foreach ($english as $key => $line) {
             $this->assertIsString($line, $key);
-            $this->assertIsString($danish[$key], $key);
+            $this->assertIsString($catalog[$key], $key);
             $this->assertNotSame('', trim($line), $key);
-            $this->assertNotSame('', trim($danish[$key]), $key);
+            $this->assertNotSame('', trim($catalog[$key]), $key);
             // A scope such as entries:publish is not a replacement token.
             preg_match_all('/(?<![\w]):[a-z][a-z0-9_]*/i', $line, $original);
-            preg_match_all('/(?<![\w]):[a-z][a-z0-9_]*/i', $danish[$key], $translated);
+            preg_match_all('/(?<![\w]):[a-z][a-z0-9_]*/i', $catalog[$key], $translated);
             $this->assertEqualsCanonicalizing($original[0], $translated[0], $key);
         }
     }
@@ -42,7 +45,7 @@ class ControlPanelTranslationsTest extends TestCase
         $translator = app('translator');
         $this->assertInstanceOf(Translator::class, $translator);
 
-        foreach (['en', 'da'] as $locale) {
+        foreach (['en', 'da', 'fr'] as $locale) {
             app()->setLocale($locale);
             $javascript = $translator->toJson();
             foreach ($this->catalog($locale) as $key => $line) {
@@ -51,7 +54,7 @@ class ControlPanelTranslationsTest extends TestCase
             }
         }
 
-        app()->setLocale('fr');
+        app()->setLocale('es');
         $translator->setFallback('en');
         $this->assertSame('Create Token', __('statamic-mcp::cp.create_token'));
     }
@@ -105,24 +108,28 @@ class ControlPanelTranslationsTest extends TestCase
         }
     }
 
-    public function test_dashboard_uses_the_selected_statamic_locale_for_server_supplied_labels(): void
+    #[TestWith(['da', 'Læs indlæg', 'Anden', 'Adgang til MCP-dashboard og opsætning af forbindelser'])]
+    #[TestWith(['fr', 'Consulter les entrées', 'Autre', 'Accéder au tableau de bord MCP et aux réglages de connexion'])]
+    public function test_dashboard_uses_the_selected_statamic_locale_for_server_supplied_labels(string $locale, string $scopeLabel, string $otherClient, string $permissionDescription): void
     {
         $user = $this->createSuperAdmin();
-        $user->setPreference('locale', 'da')->save();
+        $user->setPreference('locale', $locale)->save();
         $this->actingAs($user);
 
         $props = $this->get(cp_route('statamic-mcp.dashboard'))->assertOk()->viewData('page')['props'];
         $scopes = array_column($props['availableScopes'], 'label', 'value');
-        $this->assertSame('Læs indlæg', $scopes['entries:read']);
-        $this->assertSame('Anden', $props['clients']['generic']['name']);
-        $this->assertSame('Adgang til MCP-dashboard og opsætning af forbindelser', Permission::get('view mcp dashboard')->description());
+        $this->assertSame($scopeLabel, $scopes['entries:read']);
+        $this->assertSame($otherClient, $props['clients']['generic']['name']);
+        $this->assertSame($permissionDescription, Permission::get('view mcp dashboard')->description());
     }
 
-    public function test_consent_localizes_without_the_authenticated_control_panel_layout(): void
+    #[TestWith(['da', 'Læs indlæg', 'Se indlæg på tværs af samlinger.'])]
+    #[TestWith(['fr', 'Consulter les entrées', 'Consulter les entrées de différentes collections.'])]
+    public function test_consent_localizes_without_the_authenticated_control_panel_layout(string $locale, string $scopeLabel, string $scopeDescription): void
     {
         config(['statamic.editions.pro' => true]);
         $user = $this->createSuperAdmin();
-        $user->setPreference('locale', 'da')->save();
+        $user->setPreference('locale', $locale)->save();
         $this->actingAs($user);
 
         $client = app(OAuthDriver::class)->registerClient('Desktop', ['https://client.example/callback']);
@@ -138,8 +145,8 @@ class ControlPanelTranslationsTest extends TestCase
         ]))->assertOk();
 
         $props = $response->viewData('page')['props'];
-        $this->assertSame('Læs indlæg', $props['scopes'][0]['label']);
-        $this->assertSame('Se indlæg på tværs af samlinger.', $props['scopes'][0]['description']);
+        $this->assertSame($scopeLabel, $props['scopes'][0]['label']);
+        $this->assertSame($scopeDescription, $props['scopes'][0]['description']);
     }
 
     public function test_descriptions_use_escaped_slots_not_the_native_html_text_prop(): void
