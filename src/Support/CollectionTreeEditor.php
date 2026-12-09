@@ -22,6 +22,7 @@ use Statamic\Facades\Entry;
 use Statamic\Facades\Site;
 use Statamic\Stache\Repositories\CollectionTreeRepository as StacheCollectionTreeRepository;
 use Statamic\Structures\CollectionTree;
+use Statamic\Structures\Page;
 use Statamic\Structures\Tree;
 
 /** Moves one existing branch. Never accepts replacement trees or deletes entries. */
@@ -30,6 +31,23 @@ class CollectionTreeEditor implements CollectionTreeEditorContract
     private function refuse(string $message, ErrorCode $code = ErrorCode::Validation): never
     {
         throw new ToolFailure($code, $message, $code === ErrorCode::Validation ? 'parent' : null);
+    }
+
+    /**
+     * Entry ids arrive as strings, while the Eloquent driver's integer table
+     * and its trees hold ints, so ids are compared by value.
+     */
+    private static function sameId(mixed $a, mixed $b): bool
+    {
+        return (is_string($a) || is_int($a)) && (is_string($b) || is_int($b)) && (string) $a === (string) $b;
+    }
+
+    /** The entry at a URI; a structured collection answers its tree Page. */
+    private static function entryAt(string $uri, string $site): ?EntryContract
+    {
+        $found = Entry::findByUri($uri, $site);
+
+        return $found instanceof Page ? $found->entry() : $found;
     }
 
     private function context(Collection $collection, string $site, bool $write): CollectionTree
@@ -110,7 +128,7 @@ class CollectionTreeEditor implements CollectionTreeEditorContract
     {
         $parent = $entry->parent();
 
-        return $parent && ! $parent->isRoot() ? $parent->reference() : null;
+        return $parent && ! $parent->isRoot() ? (string) $parent->reference() : null;
     }
 
     /** Validate before saving any entry fields, including on create. */
@@ -124,7 +142,7 @@ class CollectionTreeEditor implements CollectionTreeEditorContract
         if ($parent !== null && (! is_string($parent) || $parent === '')) {
             $this->refuse('Parent must be an entry id or null for the top level.');
         }
-        if ($parent !== null && $parent === $entry->id()) {
+        if ($parent !== null && self::sameId($parent, $entry->id())) {
             $this->refuse('An entry cannot be its own parent or be moved below its descendant.');
         }
         $collection = $entry->collection();
@@ -156,7 +174,7 @@ class CollectionTreeEditor implements CollectionTreeEditorContract
         }
         $cursor = $parentPage;
         while ($cursor) {
-            if ($cursor->reference() === $entry->id()) {
+            if (self::sameId($cursor->reference(), $entry->id())) {
                 $this->refuse('An entry cannot be its own parent or be moved below its descendant.');
             }
             $cursor = $cursor->parent();
@@ -186,8 +204,8 @@ class CollectionTreeEditor implements CollectionTreeEditorContract
                 'slug' => $isRoot ? '' : $entry->slug(),
                 'depth' => $depth, 'is_root' => $isRoot,
             ])->build($entry->route());
-            $existing = Entry::findByUri($uri, $site);
-            if ($existing && $existing->id() !== $entry->id()) {
+            $existing = self::entryAt($uri, $site);
+            if ($existing && ! self::sameId($existing->id(), $entry->id())) {
                 $this->refuse('The requested parent would produce a duplicate entry URI.');
             }
         }
@@ -201,14 +219,14 @@ class CollectionTreeEditor implements CollectionTreeEditorContract
             $candidate = $this->freshTree($candidate);
             $seen = [];
             foreach ($candidate->flattenedPages() as $candidatePage) {
-                if ($candidatePage->reference() === $entry->id()) {
+                if (self::sameId($candidatePage->reference(), $entry->id())) {
                     $candidatePage->setEntry($entry);
                 }
                 if ($uri = $candidatePage->uri()) {
                     if (isset($seen[$uri])) {
                         $this->refuse('The requested move would produce duplicate entry URIs.');
                     }
-                    $owner = Entry::findByUri($uri, $site);
+                    $owner = self::entryAt($uri, $site);
                     if ($owner && $owner->collectionHandle() !== $collection->handle()) {
                         $this->refuse('The requested move would collide with another collection URI.');
                     }

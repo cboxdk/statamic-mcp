@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Entry ids are strings on the wire with statamic/eloquent-driver's integer entries table, as user ids already were. Every entries read and write returned the integer, which failed the advertised output schema, so clients that validate `structuredContent` (Claude Code) rejected every list and get. `get` and single-entry writes also left out `version`, so `expected_version` could not be used. Collection tree moves compare ids by value, so moving an entry below itself or its descendant is refused there too.
+- Entry `get` by `uri` works in structured collections. `Entry::findByUri()` answers the tree's Page there, and reading it as an entry failed with `Call to a member function sites() on null`. Tree moves unwrap it the same way for their duplicate-URI checks.
+
 ## [4.0.2] - 2026-12-05
 
 ### Fixed

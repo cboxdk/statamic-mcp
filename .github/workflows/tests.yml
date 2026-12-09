@@ -325,7 +325,7 @@ jobs:
       - name: Install optional Eloquent driver
         run: composer require --dev 'statamic/eloquent-driver:5.14.0' -W --no-interaction --no-progress
       - name: Test built-in writes on the database repositories
-        run: vendor/bin/pest tests/Integration/EloquentDriverTest.php
+        run: vendor/bin/pest tests/Integration/EloquentDriverTest.php tests/Integration/EloquentDriverIntegerIdsTest.php
 
   cbox-integrations:
     name: Cbox Relay and Cbox ID approval channels

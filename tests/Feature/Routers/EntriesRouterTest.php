@@ -131,6 +131,25 @@ class EntriesRouterTest extends TestCase
         }
     }
 
+    public function test_get_by_uri_returns_the_entry_of_a_structured_collection(): void
+    {
+        // Entry::findByUri() answers a structure Page here, not the entry.
+        $handle = "structured-{$this->testId}";
+        Collection::make($handle)->routes('{parent_uri}/{slug}')->structureContents(['root' => true])->save();
+        $home = Entry::make()->collection($handle)->slug('home')->data(['title' => 'Home']);
+        $home->save();
+        $about = Entry::make()->collection($handle)->slug('about')->data(['title' => 'About']);
+        $about->save();
+        Collection::findByHandle($handle)->structure()->in('default')->tree([['entry' => $home->id()], ['entry' => $about->id()]])->save();
+
+        foreach (['/' => $home, '/about' => $about] as $uri => $entry) {
+            $result = $this->router->execute(['action' => 'get', 'collection' => $handle, 'uri' => $uri]);
+            $this->assertTrue($result['success'], json_encode($result));
+            $this->assertSame($entry->id(), $result['data']['entry']['id']);
+            $this->assertSame($handle, $result['data']['entry']['collection']);
+        }
+    }
+
     public function test_unknown_fields_warn_on_write_and_replay_but_not_the_next_read(): void
     {
         Blueprint::make('pages')->setNamespace('collections.' . $this->collectionHandle)->setContents([
