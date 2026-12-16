@@ -159,7 +159,7 @@ class FileTokenStore extends BaseTokenStore implements TokenStore
             ];
 
             if (array_key_exists('scopes', $data) && $this->scopesChanged($data['scopes'], $existing['scopes'] ?? [])) {
-                $existing['capabilities'] = CapabilitySnapshot::fromStored($existing['capabilities'] ?? null)?->narrowedTo(array_values($data['scopes']))->toStored();
+                $existing['capabilities'] = CapabilitySnapshot::fromStored($existing['capabilities'] ?? null)?->narrowedTo(is_array($data['scopes']) ? $data['scopes'] : [])->toStored();
             }
             foreach ($data as $key => $value) {
                 if (! in_array($key, ['name', 'scopes', 'tokenHash', 'expiresAt', 'lastUsedAt'], true)) {

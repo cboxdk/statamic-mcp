@@ -52,11 +52,11 @@ final readonly class CapabilitySnapshot
      * approved before stays unapproved, and an action that needs a dropped
      * scope fails the scope check.
      *
-     * @param  list<string>  $scopes
+     * @param  array<mixed>  $scopes
      */
     public function narrowedTo(array $scopes): self
     {
-        return new self($this->actions, $this->grantId, array_intersect_key($this->scopes, array_flip($scopes)), $this->resource);
+        return new self($this->actions, $this->grantId, array_intersect_key($this->scopes, array_flip(array_filter($scopes, is_string(...)))), $this->resource);
     }
 
     public function permits(ActionDefinition $action): bool
