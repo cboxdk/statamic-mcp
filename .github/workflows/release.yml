@@ -78,6 +78,13 @@ jobs:
         if: steps.check_release.outputs.exists == 'false'
         run: ./vendor/bin/pint --test
 
+      # As in the Tests workflow: the commercial and Cbox integrations are
+      # optional, but static analysis needs their types. Installed after the
+      # tests so they still run against the distributed dependency tree.
+      - name: Install optional integration types for static analysis
+        if: steps.check_release.outputs.exists == 'false'
+        run: composer require --dev 'statamic/seo-pro:7.16.0' 'statamic/forms-pro:1.0.1' 'cboxdk/laravel-relay-client:^0.2.3' 'cboxdk/laravel-id-client:^0.19.8' -W --no-interaction --no-progress
+
       - name: Run static analysis
         if: steps.check_release.outputs.exists == 'false'
         run: ./vendor/bin/phpstan analyse --memory-limit=1G
