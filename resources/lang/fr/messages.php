@@ -27,6 +27,7 @@ return [
         'full_access' => 'L’accès complet (*) est accordé sous forme de liste explicite de portées. Utilisez ScopeAvailability::expandFullAccess() pour obtenir cette liste.',
         'capability_consent' => 'Les actions enregistrées nécessitent une autorisation explicite.',
         'oauth_expiry' => 'Un jeton OAuth expire selon son propre calendrier et son client le renouvelle. Pour y mettre fin, révoquez-le.',
+        'oauth_scopes' => 'Une connexion OAuth conserve les accès approuvés par son utilisateur. Pour ajouter un scope, reconnectez le client et approuvez-le à cette occasion.',
         'expiry_required' => 'Les jetons de ce site doivent expirer, car security.max_token_lifetime_days est défini. Choisissez une date.',
         'revocation_failed' => 'Impossible de révoquer l’identifiant d’accès.',
     ],

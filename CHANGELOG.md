@@ -5,12 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.0.3] - 2026-12-16
+
+### Added
+
+- French Control Panel translations for the dashboard, OAuth consent, approvals, tokens and permission labels. A French CP showed raw `statamic-mcp::cp.*` keys. Thanks @florianbouvot (#110).
 
 ### Fixed
 
-- Entry ids are strings on the wire with statamic/eloquent-driver's integer entries table, as user ids already were. Every entries read and write returned the integer, which failed the advertised output schema, so clients that validate `structuredContent` (Claude Code) rejected every list and get. `get` and single-entry writes also left out `version`, so `expected_version` could not be used. Collection tree moves compare ids by value, so moving an entry below itself or its descendant is refused there too.
+- Editing an OAuth token's scopes in Tools > MCP no longer leaves it answering 401 `invalid_token`. Changing a token's scopes dropped its consent snapshot, which also held the endpoint the token is bound to. Removing scopes now narrows the snapshot and keeps the grant, so the token works with the scopes left; `mcp:migrate-v4` narrowing a v3 OAuth token gains the same. Adding a scope to an OAuth connection is refused with a message to connect the client again, since that needs the user's consent, and the edit form no longer sends an expiry for an OAuth token, which made every save of one fail. Refresh tokens are still revoked when scopes are removed, so a refresh cannot restore them. (#111)
+- `merge_sets: true` refuses a Bard or Grid field instead of replacing it. Only replicator fields merge, and a partial Bard or Grid value silently wiped everything not sent. Nothing is saved when it refuses. (#112)
+- Entry ids are strings on the wire with statamic/eloquent-driver's integer entries table, as user ids already were. Every entries read and write returned the integer, which failed the advertised output schema, so clients that validate `structuredContent` (Claude Code) rejected every list and get. `get` and single-entry writes also left out `version`, so `expected_version` could not be used. Collection tree moves compare ids by value, so moving an entry below itself or its descendant is refused there too. Thanks @kevinmeijer97 (#107, #108).
 - Entry `get` by `uri` works in structured collections. `Entry::findByUri()` answers the tree's Page there, and reading it as an entry failed with `Call to a member function sites() on null`. Tree moves unwrap it the same way for their duplicate-URI checks.
+
+### Changed
+
+- Requires Statamic 6.44.3 or later. Earlier 6.x releases carry three security advisories (PKSA-kv8k-d3mm-75t4, PKSA-v1vr-p72f-gw6g, PKSA-qprb-cyvr-r8ds), and Composer refuses to install them by default.
 
 ## [4.0.2] - 2026-12-05
 

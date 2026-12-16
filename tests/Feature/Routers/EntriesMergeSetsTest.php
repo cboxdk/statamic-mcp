@@ -6,6 +6,7 @@ namespace Cboxdk\StatamicMcp\Tests\Feature\Routers;
 
 use Cboxdk\StatamicMcp\Mcp\Tools\Routers\EntriesRouter;
 use Cboxdk\StatamicMcp\Tests\TestCase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Statamic\Facades\Blueprint;
 use Statamic\Facades\Collection;
 use Statamic\Facades\Entry;
@@ -190,8 +191,8 @@ class EntriesMergeSetsTest extends TestCase
         $this->assertCount(3, $entry->get('page_builder'));
     }
 
-    #[\PHPUnit\Framework\Attributes\TestWith(['body', [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Changed two']]]]])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['faqs', [['id' => 'q2', 'question' => 'Changed?']]])]
+    #[TestWith(['body', [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Changed two']]]]])]
+    #[TestWith(['faqs', [['id' => 'q2', 'question' => 'Changed?']]])]
     public function test_refuses_bard_and_grid_fields_instead_of_replacing_them(string $handle, array $value): void
     {
         $this->makeEntry();

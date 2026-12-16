@@ -135,6 +135,9 @@ class EloquentDriverIntegerIdsTest extends TestCase
         $this->assertSame($child, $get['data']['entry']['id']);
         $this->assertSame($parent, $get['data']['entry']['parent']);
         $this->assertIsString($get['data']['entry']['version']);
+
+        $projected = $this->overTheWire('read', ['action' => 'get', 'id' => $child, 'fields' => ['entry.id', 'entry.version']]);
+        $this->assertSame([$child, $get['data']['entry']['version']], array_column($projected['data']['fields'], 'value'));
     }
 
     public function test_get_by_slug_and_uri_return_the_same_record(): void

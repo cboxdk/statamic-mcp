@@ -226,6 +226,8 @@ return [
     'token_name_help' => 'Un nom pour identifier le client qui utilise ce jeton.',
     'token_name_example' => 'Par ex. Cursor IDE',
     'permissions_help' => 'Sélectionnez un préréglage, puis conservez uniquement les droits d’accès dont ce client a besoin.',
+    'oauth_permissions_help' => 'Le retrait d’un accès s’applique immédiatement. Le client devra ensuite se reconnecter à l’expiration de son jeton actuel.',
+    'oauth_scope_reconnect' => 'Pour ajouter un accès, reconnectez le client et approuvez-le à cette occasion.',
     'expiration' => 'Expiration',
     'expiration_limit' => 'Les jetons expirent dans un délai de :days jours. Laissez le champ vide pour utiliser la durée maximale autorisée.',
     'expiration_help' => 'Laissez le champ vide pour créer un jeton sans expiration.',
