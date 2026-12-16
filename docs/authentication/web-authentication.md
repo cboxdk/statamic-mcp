@@ -60,9 +60,9 @@ selected scopes rather than assuming a full-access request selects everything.
 An empty selection never grants all scopes. The displayed offer is bound to the
 session, user, client and request and cannot be reused after submission.
 
-Control Panel copy, including consent and scope descriptions, uses the addon's
-English and Danish language files and the CP locale. Protocol tool names, scope
-values and error codes do not change with the display language.
+The addon's Control Panel text, including consent and scope descriptions, follows
+the CP locale. English, Danish, and French are available. Protocol tool names,
+scope values, and error codes stay the same across display languages.
 
 ### Refresh rotation and storage
 

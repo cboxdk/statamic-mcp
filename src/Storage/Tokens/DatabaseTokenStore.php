@@ -105,7 +105,7 @@ class DatabaseTokenStore extends BaseTokenStore implements TokenStore
             }
 
             if (array_key_exists('scopes', $data) && $this->scopesChanged($data['scopes'], $model->scopes)) {
-                $attributes['capabilities'] = null;
+                $attributes['capabilities'] = CapabilitySnapshot::fromStored($model->capabilities)?->narrowedTo(is_array($data['scopes']) ? $data['scopes'] : [])->toStored();
             }
             if ($attributes !== []) {
                 $model->fill($attributes)->save();

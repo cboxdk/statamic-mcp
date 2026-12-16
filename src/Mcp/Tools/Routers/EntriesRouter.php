@@ -39,6 +39,7 @@ use Statamic\Facades\User;
 use Statamic\Fields\Blueprint;
 use Statamic\Fields\Field;
 use Statamic\Rules\UniqueEntryValue;
+use Statamic\Structures\Page;
 use Statamic\Support\Str;
 
 #[Name('statamic-entries')]
@@ -198,7 +199,7 @@ class EntriesRouter extends BaseRouter
 
             'merge_sets' => JsonSchema::boolean()
                 ->description(
-                    'Update only, top-level replicator fields (not bard). True merges by required item id: replace matching items in place, append new ids, retain unsent items. To remove or reorder, send the full array with merge_sets off.'
+                    'Update only, top-level replicator fields; refused when data holds a bard or grid field. True merges by required item id: replace matching items in place, append new ids, retain unsent items. To remove or reorder, send the full array with merge_sets off.'
                 ),
 
             'revision_message' => JsonSchema::string()
@@ -385,16 +386,16 @@ class EntriesRouter extends BaseRouter
         foreach ($entry->collection()->sites() as $site) {
             $localized = $entry->in($site);
             if ($localized instanceof EntryContract && $localized->id() !== $entry->id() && $this->canReadRelatedEntry($localized, $entry->collectionHandle())) {
-                $localizations[] = ['id' => $localized->id(), 'site' => $localized->site()->handle()];
+                $localizations[] = ['id' => (string) $localized->id(), 'site' => $localized->site()->handle()];
             }
         }
 
         return [
-            'id' => $entry->id(),
+            'id' => (string) $entry->id(),
             'collection' => $entry->collectionHandle(),
             'parent' => app(CollectionTreeEditor::class)->parent($entry),
             'blueprint' => $entry->blueprint()?->handle(),
-            'origin' => $origin ? ['id' => $origin->id(), 'site' => $origin->site()->handle()] : null,
+            'origin' => $origin ? ['id' => (string) $origin->id(), 'site' => $origin->site()->handle()] : null,
             'localizations' => $localizations,
             'site' => $entry->site()->handle(),
             'slug' => $entry->slug(),
@@ -547,7 +548,7 @@ class EntriesRouter extends BaseRouter
         $entries = $query->offset($offset)->limit($limit)->get();
         $data = $entries->map(function ($entry) {
             return [
-                'id' => $entry->id(),
+                'id' => (string) $entry->id(),
                 'slug' => $entry->slug(),
                 'title' => $entry->get('title', $entry->slug()),
                 'published' => $entry->published(),
@@ -595,6 +596,10 @@ class EntriesRouter extends BaseRouter
             $entry = $matches->first();
         } elseif (isset($arguments['uri'])) {
             $found = Entry::findByUri($identifier, $site);
+            // A structured collection answers the tree's Page, not the entry.
+            if ($found instanceof Page) {
+                $found = $found->entry();
+            }
             $entry = $found?->collectionHandle() === $arguments['collection'] ? $found : null;
         }
         if ($entry === null) {
@@ -822,7 +827,7 @@ class EntriesRouter extends BaseRouter
         $this->clearCachesAfterWrite(['stache', 'static']);
         $response = [
             'entry' => [
-                'id' => $entry->id(),
+                'id' => (string) $entry->id(),
                 'slug' => $entry->slug(),
                 'collection' => $entry->collectionHandle(),
                 'parent' => app(CollectionTreeEditor::class)->parent($entry),
@@ -918,6 +923,15 @@ class EntriesRouter extends BaseRouter
 
         foreach ($data as $handle => $incoming) {
             $field = $fields->get($handle);
+
+            // Bard and Grid also hold lists, but merge_sets cannot merge them:
+            // sending part of one would silently replace the rest.
+            if ($field instanceof Field && in_array($field->type(), ['bard', 'grid'], true)) {
+                throw new FieldFormatException(
+                    "Field [{$handle}] is a {$field->type()} field, and merge_sets only merges replicator fields. "
+                    . 'Send the complete value with merge_sets off; nothing was saved.'
+                );
+            }
 
             if (! $field instanceof Field || $field->type() !== 'replicator') {
                 continue;
@@ -1082,7 +1096,7 @@ class EntriesRouter extends BaseRouter
                     ])
                     ->withReplacements([
                         'collection' => $collection->handle(),
-                        'id' => $localization->id(),
+                        'id' => (string) $localization->id(),
                         'site' => $site,
                     ])
                     ->validate();
@@ -1121,7 +1135,7 @@ class EntriesRouter extends BaseRouter
         $this->clearCachesAfterWrite(['stache', 'static']);
         $response = [
             'entry' => [
-                'id' => $localization->id(),
+                'id' => (string) $localization->id(),
                 'slug' => $localization->slug(),
                 'collection' => $localization->collectionHandle(),
                 'site' => $localization->site()->handle(),
@@ -1178,7 +1192,7 @@ class EntriesRouter extends BaseRouter
             }
             $parent = $this->persistStatamic(fn () => app(CollectionTreeEditor::class)->move($entry, $requestedParent));
 
-            return ['entry' => ['id' => $entry->id(), 'parent' => $parent], 'updated' => true];
+            return ['entry' => ['id' => (string) $entry->id(), 'parent' => $parent], 'updated' => true];
         }
         // Extract published — it's a first-class entry property
         if (array_key_exists('published', $data)) {
@@ -1308,7 +1322,7 @@ class EntriesRouter extends BaseRouter
             ];
 
             $ruleReplacements = [
-                'id' => $entry->id(),
+                'id' => (string) $entry->id(),
                 'collection' => $entry->collectionHandle(),
                 'parent' => app(CollectionTreeEditor::class)->parent($entry),
                 'site' => $site,
@@ -1380,7 +1394,7 @@ class EntriesRouter extends BaseRouter
         $this->clearCachesAfterWrite(['stache', 'static']);
         $response = [
             'entry' => [
-                'id' => $entry->id(),
+                'id' => (string) $entry->id(),
                 'slug' => $entry->slug(),
                 'collection' => $entry->collectionHandle(),
                 'parent' => app(CollectionTreeEditor::class)->parent($entry),
@@ -1456,7 +1470,7 @@ class EntriesRouter extends BaseRouter
         $this->clearCachesAfterWrite(['stache', 'static']);
         $response = [
             'entry' => [
-                'id' => $entry->id(),
+                'id' => (string) $entry->id(),
                 'slug' => $entry->slug(),
                 'published' => $entry->published(),
                 'status' => $entry->status(),
@@ -1506,7 +1520,7 @@ class EntriesRouter extends BaseRouter
         $this->clearCachesAfterWrite(['stache', 'static']);
         $response = [
             'entry' => [
-                'id' => $entry->id(),
+                'id' => (string) $entry->id(),
                 'slug' => $entry->slug(),
                 'published' => $entry->published(),
                 'status' => $entry->status(),

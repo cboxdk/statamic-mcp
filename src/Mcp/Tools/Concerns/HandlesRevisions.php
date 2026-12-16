@@ -161,7 +161,7 @@ trait HandlesRevisions
 
         return [
             'entry' => [
-                'id' => $workingCopyEntry->id(),
+                'id' => (string) $workingCopyEntry->id(),
                 'slug' => $workingCopyEntry->slug(),
                 'collection' => $workingCopyEntry->collectionHandle(),
                 'site' => $workingCopyEntry->site()->handle(),
@@ -204,7 +204,7 @@ trait HandlesRevisions
             })->values()->all();
 
         return [
-            'entry_id' => $entry->id(),
+            'entry_id' => (string) $entry->id(),
             ...$this->buildPage($formatted, $revisions->count(), $offset, $arguments),
             'revision_status' => $this->getRevisionStatusMeta($entry),
         ];
@@ -248,7 +248,7 @@ trait HandlesRevisions
         }
 
         return [
-            'entry_id' => $entry->id(),
+            'entry_id' => (string) $entry->id(),
             'revision' => [
                 ...$this->formatRevisionMeta($revision),
                 'attributes' => $attributes,
@@ -301,8 +301,8 @@ trait HandlesRevisions
         $refreshed = $this->resolveTargetEntry($arguments);
 
         return [
-            'entry' => ['id' => $entry->id()],
-            'entry_id' => $entry->id(),
+            'entry' => ['id' => (string) $entry->id()],
+            'entry_id' => (string) $entry->id(),
             'restored_from' => $revisionId,
             'restored_as_working_copy' => $refreshed !== null ? $refreshed->published() : $entry->published(),
             'revision_status' => $refreshed !== null
@@ -349,7 +349,7 @@ trait HandlesRevisions
 
         return [
             'entry' => [
-                'id' => $refreshed->id(),
+                'id' => (string) $refreshed->id(),
                 'slug' => $refreshed->slug(),
                 'collection' => $refreshed->collectionHandle(),
                 'site' => $refreshed->site()->handle(),

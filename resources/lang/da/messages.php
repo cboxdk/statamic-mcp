@@ -27,6 +27,7 @@ return [
         'full_access' => 'Fuld adgang (*) udstedes som en eksplicit liste over scopes; udvid den med ScopeAvailability::expandFullAccess().',
         'capability_consent' => 'Registrerede handlinger kræver udtrykkeligt samtykke til deres rettigheder.',
         'oauth_expiry' => 'En OAuth-token udløber efter sin egen tidsplan og fornyes af sin klient. Tilbagekald den i stedet.',
+        'oauth_scopes' => 'En OAuth-forbindelse beholder den adgang, brugeren godkendte. Forbind klienten igen, og godkend et nyt scope dér, for at tilføje det.',
         'expiry_required' => 'Tokens på dette site skal udløbe: security.max_token_lifetime_days er angivet. Vælg en dato i stedet.',
         'revocation_failed' => 'Adgangsoplysningerne kunne ikke tilbagekaldes.',
     ],

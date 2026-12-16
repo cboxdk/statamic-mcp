@@ -119,7 +119,7 @@ trait HandlesCollections
         $record = $this->collectionRecord($collection, $this->canConfigureCollections());
         $tree = ['site' => $entry->locale(), 'tree' => $collection->structure()->in($entry->locale())->tree()];
 
-        return ['collection' => [...$record, ...$this->versionedCollectionTree($collection, $tree)], 'entry' => $entry->id(), 'parent' => $parent, 'updated' => true];
+        return ['collection' => [...$record, ...$this->versionedCollectionTree($collection, $tree)], 'entry' => (string) $entry->id(), 'parent' => $parent, 'updated' => true];
     }
 
     /**

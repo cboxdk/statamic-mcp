@@ -81,7 +81,7 @@ final class ContentSearch
             foreach ($this->records($chunk) as $record) {
                 if ($record instanceof Entry) {
                     $router = $routers['entry'] ??= new EntriesRouter;
-                    $args = ['collection' => $record->collectionHandle(), 'id' => $record->id(), 'site' => $record->locale()];
+                    $args = ['collection' => $record->collectionHandle(), 'id' => (string) $record->id(), 'site' => $record->locale()];
                     $type = 'entry';
                 } elseif ($record instanceof Term) {
                     $router = $routers['term'] ??= new TermsRouter;

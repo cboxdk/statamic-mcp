@@ -46,7 +46,7 @@ uses scoped Bearer tokens, including OAuth grants. This example is for Cursor's
 - **Tools > MCP** — Connection snippets, personal tokens and your own activity
 - **MCP Admin** — All tokens, site-wide activity and system information, permission-gated
 - **Approvals** — Review one exact requested operation; approval requires elevated authentication
-- Native consent and shared scope selection with English and Danish interface translations
+- Native consent and shared scope selection with English, Danish, and French interface translations
 
 ### Security
 - Rate limiting per token (configurable)
@@ -78,7 +78,7 @@ provide content-model catalogs and record links under the same access boundaries
 ## Requirements
 
 - **PHP** 8.3+
-- **Statamic** ^6.44
+- **Statamic** ^6.44.3
 - **Laravel** 12.0+
 - **laravel/mcp** ^1.3
 

@@ -6,7 +6,7 @@ A comprehensive MCP (Model Context Protocol) server for Statamic CMS v6 that pro
 
 - PHP 8.3+
 - Laravel 12+
-- Statamic 6.44+
+- Statamic 6.44.3+
 - Laravel MCP ^1.3
 
 ## Installation

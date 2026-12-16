@@ -86,14 +86,14 @@
                     <ui-input v-model="form.name" :placeholder="__('statamic-mcp::cp.token_name_example')" focus :disabled="submitting" />
                 </ui-field>
 
-                <ui-field :label="__('statamic-mcp::cp.permissions')" :instructions="__('statamic-mcp::cp.permissions_help')" :errors="scopeErrors">
-                    <div class="flex flex-wrap gap-2">
+                <ui-field :label="__('statamic-mcp::cp.permissions')" :instructions="editingOAuth ? __('statamic-mcp::cp.oauth_permissions_help') : __('statamic-mcp::cp.permissions_help')" :errors="scopeErrors">
+                    <div v-if="!editingOAuth" class="flex flex-wrap gap-2">
                         <ui-button v-for="preset in scopePresets" :key="preset.name" :text="preset.name" size="sm" :variant="isPresetActive(preset) ? 'primary' : 'default'" :aria-pressed="isPresetActive(preset)" :disabled="submitting" @click="applyPreset(preset)" />
                     </div>
-                    <ScopePicker v-model="form.scopes" :scopes="availableScopes" :profile="httpProfile" :restrictions="scopeRestrictions" :disabled="submitting" />
+                    <ScopePicker v-model="form.scopes" :scopes="availableScopes" :profile="httpProfile" :restrictions="formRestrictions" :disabled="submitting" />
                 </ui-field>
 
-                <ui-field :label="__('statamic-mcp::cp.expiration')" :instructions="maxTokenLifetimeDays ? __('statamic-mcp::cp.expiration_limit', { days: maxTokenLifetimeDays }) : __('statamic-mcp::cp.expiration_help')" :error="fieldErrors.expires_at">
+                <ui-field v-if="!editingOAuth" :label="__('statamic-mcp::cp.expiration')" :instructions="maxTokenLifetimeDays ? __('statamic-mcp::cp.expiration_limit', { days: maxTokenLifetimeDays }) : __('statamic-mcp::cp.expiration_help')" :error="fieldErrors.expires_at">
                     <ui-input v-model="form.expires_at" type="date" :max="defaultExpiryDate || undefined" :disabled="submitting" />
                 </ui-field>
             </form>
@@ -172,6 +172,16 @@ const presetDefinitions = [
     { name: __('statamic-mcp::cp.preset_editor'), scopes: ['entries:read', 'entries:write', 'terms:read', 'terms:write', 'globals:read', 'globals:write', 'blueprints:read', 'structures:read', 'assets:read', 'assets:write'] },
     { name: __('statamic-mcp::cp.preset_publisher'), scopes: ['entries:read', 'entries:write', 'entries:publish', 'terms:read', 'terms:write', 'globals:read', 'globals:write', 'blueprints:read', 'structures:read', 'assets:read', 'assets:write'] },
 ];
+// An OAuth connection keeps what its user approved: scopes can only be removed.
+const editingOAuth = computed(() => !!editingToken.value?.is_oauth);
+const formRestrictions = computed(() => editingOAuth.value
+    ? {
+        ...props.scopeRestrictions,
+        ...Object.fromEntries(props.availableScopes
+            .filter(scope => !editingToken.value.scopes?.includes(scope.value))
+            .map(scope => [scope.value, __('statamic-mcp::cp.oauth_scope_reconnect')])),
+    }
+    : props.scopeRestrictions);
 const scopePresets = computed(() => {
     const available = new Set(props.availableScopes.map(scope => scope.value).filter(value => value !== '*' && !props.scopeRestrictions[value]));
     return [...presetDefinitions, { name: __('statamic-mcp::cp.preset_full'), scopes: [...available] }]
@@ -214,7 +224,7 @@ async function saveToken() {
     form.value.errors = {};
     const token = editingToken.value;
     const result = token
-        ? await updateToken(token.id, {
+        ? await updateToken(token.id, token.is_oauth ? { name: form.value.name, scopes: form.value.scopes } : {
             name: form.value.name,
             scopes: form.value.scopes,
             expires_at: form.value.expires_at || (props.maxTokenLifetimeDays && token.expires_at ? defaultExpiryDate.value : null),

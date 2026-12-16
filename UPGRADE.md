@@ -4,7 +4,7 @@ v4 never widens what an existing token or OAuth grant may do. A credential
 whose meaning changed is narrowed or must be approved again. Content is not
 touched by any step below.
 
-v4 requires Statamic **6.44+** and Laravel MCP **1.3+**.
+v4 requires Statamic **6.44.3+** and Laravel MCP **1.3+**.
 
 ## Forms 2
 
@@ -79,7 +79,7 @@ another actor. The admin log still requires `view mcp audit log`. OAuth consent
 uses the native CP and shared scope descriptions; admin, delete and integration
 scopes are not preselected; only the configured default read scopes are. Select
 any write scope a client asks for when reconnecting it.
-English and Danish interface translations do not change protocol identifiers.
+Protocol identifiers stay the same across interface languages.
 
 ## Content models and reads
 

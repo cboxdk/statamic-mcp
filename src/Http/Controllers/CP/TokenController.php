@@ -119,6 +119,14 @@ class TokenController extends CpController
                 fn (string $scope): bool => ! in_array($scope, $token->scopes, true),
             ));
 
+            // An OAuth token holds what its user approved for the client. Taking
+            // a scope away keeps it working; adding one needs that consent.
+            if ($token->oauthClientId !== null && $added !== []) {
+                $message = __('statamic-mcp::messages.token_errors.oauth_scopes');
+
+                return response()->json(['message' => $message, 'errors' => ['scopes' => [$message]]], 422);
+            }
+
             $owner = User::find($token->userId);
             $current = User::current();
 
