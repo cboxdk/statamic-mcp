@@ -32,6 +32,8 @@ class EntriesMergeSetsTest extends TestCase
         Blueprint::make('pages')->setNamespace("collections.{$this->collectionHandle}")->setContents([
             'fields' => [
                 ['handle' => 'title', 'field' => ['type' => 'text']],
+                ['handle' => 'body', 'field' => ['type' => 'bard']],
+                ['handle' => 'faqs', 'field' => ['type' => 'grid', 'fields' => [['handle' => 'question', 'field' => ['type' => 'text']]]]],
                 ['handle' => 'page_builder', 'field' => [
                     'type' => 'replicator',
                     'sets' => [
@@ -186,5 +188,25 @@ class EntriesMergeSetsTest extends TestCase
         $entry = Entry::find('home');
         $this->assertSame('Renamed', $entry->get('title'));
         $this->assertCount(3, $entry->get('page_builder'));
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['body', [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Changed two']]]]])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['faqs', [['id' => 'q2', 'question' => 'Changed?']]])]
+    public function test_refuses_bard_and_grid_fields_instead_of_replacing_them(string $handle, array $value): void
+    {
+        $this->makeEntry();
+        $before = Entry::find('home')->data()->all();
+
+        $result = $this->router->execute([
+            'action' => 'update',
+            'collection' => $this->collectionHandle,
+            'id' => 'home',
+            'merge_sets' => true,
+            'data' => ['title' => 'Renamed', $handle => $value],
+        ]);
+
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString("Field [{$handle}]", implode(' ', $result['errors']));
+        $this->assertSame($before, Entry::find('home')->data()->all());
     }
 }

@@ -27,6 +27,7 @@ return [
         'full_access' => 'Full access (*) is issued as an explicit scope list; expand it with ScopeAvailability::expandFullAccess().',
         'capability_consent' => 'Registered actions require explicit capability consent.',
         'oauth_expiry' => 'An OAuth token expires on its own schedule and is renewed by its client. Revoke it instead.',
+        'oauth_scopes' => 'An OAuth connection keeps the access its user approved. To add a scope, connect the client again and approve it there.',
         'expiry_required' => 'Tokens on this site must expire: security.max_token_lifetime_days is set. Choose a date instead.',
         'revocation_failed' => 'Access credential could not be revoked.',
     ],

@@ -47,6 +47,18 @@ final readonly class CapabilitySnapshot
         $this->scopes = $scopes;
     }
 
+    /**
+     * The same grant over fewer scopes. Consent is never widened: a scope not
+     * approved before stays unapproved, and an action that needs a dropped
+     * scope fails the scope check.
+     *
+     * @param  list<string>  $scopes
+     */
+    public function narrowedTo(array $scopes): self
+    {
+        return new self($this->actions, $this->grantId, array_intersect_key($this->scopes, array_flip($scopes)), $this->resource);
+    }
+
     public function permits(ActionDefinition $action): bool
     {
         $approved = $this->actions[$action->id()] ?? null;

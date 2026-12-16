@@ -34,8 +34,11 @@ trait TokenStoreContractTests
         $this->assertSame($snapshot->toStored(), $forged->capabilities->toStored());
         $reordered = $store->update($token->id, ['scopes' => ['entries:read', 'entries:write']]);
         $this->assertSame($snapshot->toStored(), $reordered->capabilities->toStored());
-        $changed = $store->update($token->id, ['scopes' => ['entries:read']]);
-        $this->assertNull($changed->capabilities);
+        // Fewer scopes keep the grant and its audience; a scope never approved stays unapproved.
+        $snapshot = new CapabilitySnapshot([], scopes: ['entries:read' => hash('sha256', 'r'), 'entries:write' => hash('sha256', 'w')], resource: 'https://example.test/mcp/statamic');
+        $token = $store->create('user-1', 'OAuth', 'oauth-hash', ['entries:read', 'entries:write'], null, capabilities: $snapshot);
+        $narrowed = $store->update($token->id, ['scopes' => ['entries:read', 'terms:read']])->capabilities;
+        $this->assertSame([$snapshot->grantId, $snapshot->resource, ['entries:read' => hash('sha256', 'r')]], [$narrowed?->grantId, $narrowed?->resource, $narrowed?->scopes]);
     }
 
     public function test_create_and_find_by_hash(): void

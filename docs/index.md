@@ -78,7 +78,7 @@ provide content-model catalogs and record links under the same access boundaries
 ## Requirements
 
 - **PHP** 8.3+
-- **Statamic** ^6.44
+- **Statamic** ^6.44.3
 - **Laravel** 12.0+
 - **laravel/mcp** ^1.3
 

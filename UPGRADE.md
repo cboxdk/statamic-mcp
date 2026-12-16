@@ -4,7 +4,7 @@ v4 never widens what an existing token or OAuth grant may do. A credential
 whose meaning changed is narrowed or must be approved again. Content is not
 touched by any step below.
 
-v4 requires Statamic **6.44+** and Laravel MCP **1.3+**.
+v4 requires Statamic **6.44.3+** and Laravel MCP **1.3+**.
 
 ## Forms 2
 

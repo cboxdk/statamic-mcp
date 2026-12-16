@@ -198,7 +198,7 @@ class EntriesRouter extends BaseRouter
 
             'merge_sets' => JsonSchema::boolean()
                 ->description(
-                    'Update only, top-level replicator fields (not bard). True merges by required item id: replace matching items in place, append new ids, retain unsent items. To remove or reorder, send the full array with merge_sets off.'
+                    'Update only, top-level replicator fields; refused when data holds a bard or grid field. True merges by required item id: replace matching items in place, append new ids, retain unsent items. To remove or reorder, send the full array with merge_sets off.'
                 ),
 
             'revision_message' => JsonSchema::string()
@@ -918,6 +918,15 @@ class EntriesRouter extends BaseRouter
 
         foreach ($data as $handle => $incoming) {
             $field = $fields->get($handle);
+
+            // Bard and Grid also hold lists, but merge_sets cannot merge them:
+            // sending part of one would silently replace the rest.
+            if ($field instanceof Field && in_array($field->type(), ['bard', 'grid'], true)) {
+                throw new FieldFormatException(
+                    "Field [{$handle}] is a {$field->type()} field, and merge_sets only merges replicator fields. "
+                    . 'Send the complete value with merge_sets off; nothing was saved.'
+                );
+            }
 
             if (! $field instanceof Field || $field->type() !== 'replicator') {
                 continue;

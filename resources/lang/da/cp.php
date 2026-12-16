@@ -226,6 +226,8 @@ return [
     'token_name_help' => 'Et navn, der identificerer klienten, som bruger denne token.',
     'token_name_example' => 'f.eks. Cursor IDE',
     'permissions_help' => 'Start med et forvalg, og vælg derefter kun den adgang, klienten har brug for.',
+    'oauth_permissions_help' => 'Fjernet adgang gælder med det samme. Klienten skal derefter forbindes igen, når dens nuværende token udløber.',
+    'oauth_scope_reconnect' => 'Forbind klienten igen, og godkend adgangen dér, for at tilføje den.',
     'expiration' => 'Udløb',
     'expiration_limit' => 'Tokens udløber inden for :days dage. Lad feltet stå tomt for den længst tilladte periode.',
     'expiration_help' => 'Lad feltet stå tomt for en token, der aldrig udløber.',

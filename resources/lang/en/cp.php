@@ -226,6 +226,8 @@ return [
     'token_name_help' => 'A label to identify the client using this token.',
     'token_name_example' => 'e.g. Cursor IDE',
     'permissions_help' => 'Start with a preset, then choose only the access this client needs.',
+    'oauth_permissions_help' => 'Removing access applies at once. The client then has to connect again when its current token expires.',
+    'oauth_scope_reconnect' => 'To add access, connect the client again and approve it there.',
     'expiration' => 'Expiration',
     'expiration_limit' => 'Tokens expire within :days days. Leave blank for the longest allowed.',
     'expiration_help' => 'Leave blank for a token that never expires.',
