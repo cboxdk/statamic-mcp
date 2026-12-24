@@ -486,20 +486,12 @@ trait SanitizesFieldData
     }
 
     /**
-     * Parse a string for a Bard field that stores HTML; null when it is plain text.
-     *
-     * With save_html a read returns the stored HTML. Taken as text, writing it
-     * back encoded it once more on every update: `&amp;` became `&amp;amp;` and
-     * `<em>` became visible text, also in nested fields nobody meant to change.
-     *
-     * Plain text stays out of the parser, which drops what follows a bare `<`
-     * and fails on a string without content.
+     * Parse the HTML a save_html Bard field stores; null when the string is plain text.
      *
      * @return array<array-key, mixed>|null
      */
     private function bardNodesFromHtml(Bard $fieldtype, string $value, bool $inline, bool $allowLegacyCoercion, string $path): ?array
     {
-        // Same condition as Bard::shouldSaveHtml(), which is protected.
         if (! $fieldtype->config('save_html') || $fieldtype->config('sets')) {
             return null;
         }
@@ -508,8 +500,8 @@ trait SanitizesFieldData
             return null;
         }
 
+        // The parser drops everything after a bare `<`.
         $html = (string) preg_replace('/<(?![a-z\/!])/i', '&lt;', $value);
-        // As in Bard::preProcess(): image nodes hold the reference without its scheme.
         $html = str_replace('src="statamic://', 'src="', $html);
 
         $document = (new Augmentor($fieldtype))->renderHtmlToProsemirror($html);
@@ -530,7 +522,6 @@ trait SanitizesFieldData
             return is_array($content) ? $content : [];
         }
 
-        // Bard keeps only the first block of an inline field.
         if (! $allowLegacyCoercion) {
             throw new FieldFormatException("Field [{$path}] is an inline Bard field and takes one line of HTML, not several blocks. Use <br> for a line break if the field allows it.");
         }
