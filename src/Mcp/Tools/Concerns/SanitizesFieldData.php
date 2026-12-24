@@ -17,6 +17,7 @@ use Statamic\Facades\User;
 use Statamic\Fields\Blueprint;
 use Statamic\Fields\Field;
 use Statamic\Fieldtypes\Bard;
+use Statamic\Fieldtypes\Bard\Augmentor;
 use Statamic\Fieldtypes\Date;
 use Statamic\Fieldtypes\Grid;
 use Statamic\Fieldtypes\Group;
@@ -401,15 +402,19 @@ trait SanitizesFieldData
     private function sanitizeBardValue(Field $field, mixed $value, bool $allowLegacyCoercion, string $path): array
     {
         $inline = (bool) $field->get('inline', false);
+        $fieldtype = $field->fieldtype();
         if (is_string($value)) {
-            $value = [['type' => 'text', 'text' => $value]];
-            if (! $inline) {
-                $value = [['type' => 'paragraph', 'content' => $value]];
+            $nodes = $fieldtype instanceof Bard ? $this->bardNodesFromHtml($fieldtype, $value, $inline, $allowLegacyCoercion, $path) : null;
+            if ($nodes === null) {
+                $nodes = [['type' => 'text', 'text' => $value]];
+                if (! $inline) {
+                    $nodes = [['type' => 'paragraph', 'content' => $nodes]];
+                }
             }
+            $value = $nodes;
         }
 
         $nodes = $this->sanitizeArrayValue('bard', $value, $allowLegacyCoercion, $path);
-        $fieldtype = $field->fieldtype();
 
         if (! $fieldtype instanceof Bard) {
             return [];
@@ -478,6 +483,50 @@ trait SanitizesFieldData
         return $inline && $sanitized !== []
             ? [['type' => 'paragraph', 'content' => $sanitized]]
             : $sanitized;
+    }
+
+    /**
+     * Parse the HTML a save_html Bard field stores; null when the string is plain text.
+     *
+     * @return array<array-key, mixed>|null
+     */
+    private function bardNodesFromHtml(Bard $fieldtype, string $value, bool $inline, bool $allowLegacyCoercion, string $path): ?array
+    {
+        if (! $fieldtype->config('save_html') || $fieldtype->config('sets')) {
+            return null;
+        }
+
+        if (preg_match('/<[a-z][^>]*>|&(?:[a-z][a-z0-9]*|#\d+|#x[0-9a-f]+);/i', $value) !== 1) {
+            return null;
+        }
+
+        // The parser drops everything after a bare `<`.
+        $html = (string) preg_replace('/<(?![a-z\/!])/i', '&lt;', $value);
+        $html = str_replace('src="statamic://', 'src="', $html);
+
+        $document = (new Augmentor($fieldtype))->renderHtmlToProsemirror($html);
+        $nodes = is_array($document) && is_array($document['content'] ?? null) ? array_values($document['content']) : [];
+
+        if (! $inline) {
+            return $nodes;
+        }
+
+        $blocks = array_filter($nodes, fn (mixed $node): bool => ! is_array($node) || ! in_array($node['type'] ?? null, ['text', 'hardBreak'], true));
+        if ($blocks === []) {
+            return $nodes;
+        }
+
+        if (count($nodes) === 1) {
+            $content = is_array($nodes[0]) ? ($nodes[0]['content'] ?? []) : [];
+
+            return is_array($content) ? $content : [];
+        }
+
+        if (! $allowLegacyCoercion) {
+            throw new FieldFormatException("Field [{$path}] is an inline Bard field and takes one line of HTML, not several blocks. Use <br> for a line break if the field allows it.");
+        }
+
+        return null;
     }
 
     /** @return array<array-key, mixed> */
