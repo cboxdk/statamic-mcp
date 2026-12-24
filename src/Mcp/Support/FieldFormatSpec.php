@@ -168,6 +168,9 @@ class FieldFormatSpec
         $marks = $this->bardMarksFromButtons($buttons);
         $allowedHeadings = $this->bardHeadingsFromButtons($buttons);
         $vocabulary = $fieldtype instanceof Bard ? new BardNodes($fieldtype) : null;
+        $htmlRules = ($config['save_html'] ?? false) && ! ($config['sets'] ?? false) ? [
+            'Stored as HTML, so a read returns a string. That string can be sent back unchanged; a string you write yourself is read as HTML too.',
+        ] : [];
 
         if ($isInline) {
             return [
@@ -177,13 +180,14 @@ class FieldFormatSpec
                     'Inline Bard: array of inline ProseMirror nodes only.',
                     'Do NOT wrap content in {type:"paragraph",...} nodes — paragraph is forbidden in inline mode.',
                     'Allowed nodes: text, hardBreak.',
+                    ...$htmlRules,
                 ],
                 'allowed_node_types' => ['text', 'hardBreak'],
                 'allowed_marks' => $marks,
                 'registered_marks' => $vocabulary->marks ?? [],
                 'common_mistakes' => [
                     'Wrapping nodes in a paragraph — inline bard rejects block-level wrappers.',
-                    'Sending a plain string instead of an array of inline nodes.',
+                    ...($htmlRules === [] ? ['Sending a plain string instead of an array of inline nodes.'] : []),
                 ],
                 'example' => [
                     ['type' => 'text', 'text' => 'Hello world'],
@@ -218,6 +222,7 @@ class FieldFormatSpec
                 'Custom blocks (sets) appear as { type: "set", attrs: { values: { type: <set_handle>, ...fields } } }.',
                 'Set handle goes inside attrs.values.type, NOT on the outer node.',
                 'Inside set fields, the same wire-format rules apply per fieldtype (markdown is a string, nested bard is nodes, etc.).',
+                ...$htmlRules,
             ],
             'allowed_node_types' => $vocabulary->nodes ?? [],
             'allowed_marks' => $marks,

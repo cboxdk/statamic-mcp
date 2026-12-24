@@ -60,6 +60,15 @@ it('describes inline bard without paragraph wrapper', function (): void {
     expect(implode(' ', $spec['common_mistakes']))->toContain('paragraph');
 });
 
+it('says a bard field that stores HTML takes the string it returns', function (bool $inline): void {
+    $rules = fn (array $config): string => implode(' ', (new FieldFormatSpec)->for(makeField('bard', ['inline' => $inline, ...$config]))['rules']);
+
+    expect($rules(['save_html' => true]))->toContain('HTML');
+    expect($rules([]))->not->toContain('HTML');
+    // Statamic ignores save_html on a field with sets.
+    expect($rules(['save_html' => true, 'sets' => ['main' => ['sets' => ['note' => ['fields' => []]]]]]))->not->toContain('HTML');
+})->with(['inline' => [true], 'block' => [false]]);
+
 it('describes full bard with allowed sets and recursive set definitions', function (): void {
     $spec = (new FieldFormatSpec)->for(makeField('bard', [
         'inline' => false,
